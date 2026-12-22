@@ -777,7 +777,7 @@ function Booking() {
   );
 }
 
-function Header({ page }) {
+function Header({ page, galleryPage = false }) {
   const [open, setOpen] = useState(false);
   const [solid, setSolid] = useState(false);
   useEffect(() => {
@@ -789,7 +789,7 @@ function Header({ page }) {
   useEffect(() => setOpen(false), [page]);
   const links = [['home', 'Home'], ['gallery', 'Gallery'], ['about', 'About'], ['contact', 'Contact']];
   return (
-    <header className={`site-header${solid ? ' solid' : ''}${page === 'booking' ? ' booking-header' : ''}`}>
+    <header className={`site-header${solid ? ' solid' : ''}${page === 'booking' ? ' booking-header' : ''}${galleryPage ? ' gallery-header' : ''}`}>
       <a className="logo" href="#home" aria-label="Moondora Tattoos home"><span className="wordmark">M<span className="moon-mark">◐</span><span className="moon-mark">◐</span>NDORA</span><small>TATTOOS / INDIA</small></a>
       <button className="menu-toggle" type="button" aria-expanded={open} aria-controls="main-navigation" onClick={() => setOpen((value) => !value)}><span/><span/></button>
       <nav id="main-navigation" className={open ? 'open' : ''} aria-label="Main navigation">
@@ -881,7 +881,7 @@ function App() {
 
   return (
     <>
-      <Header page={activeArtwork ? 'gallery' : page} />
+      <Header page={activeArtwork ? 'gallery' : page} galleryPage={!activeArtwork && page === 'gallery'} />
       <main key={page}>{activeArtwork ? <ArtworkPage work={activeArtwork} /> : dedicated[page] || <Home />}</main>
       <Footer />
     </>
