@@ -337,11 +337,18 @@ dialog p{text-align:center;margin:10px 0 0;font-size:14px}
   .menu-toggle span{display:block;width:23px;height:1px;background:var(--cream);transition:.35s}
   .menu-toggle[aria-expanded="true"] span:first-child{transform:translateY(4px) rotate(45deg)}
   .menu-toggle[aria-expanded="true"] span:last-child{transform:translateY(-4px) rotate(-45deg)}
-  .site-header nav{position:fixed;top:66px;left:0;width:100%;height:calc(100svh - 66px);display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding:40px 6%;background:rgba(var(--ink-rgb),.98);transform:translateX(100%);transition:transform .45s cubic-bezier(.77,0,.18,1)}
-  .site-header nav.open{transform:none}
-  .site-header nav>a{font-family:Georgia,serif;font-size:34px;text-transform:none;letter-spacing:-.02em;padding:8px 0}
+  .site-header nav{position:fixed;top:66px;left:0;width:100%;height:calc(100svh - 66px);display:flex;flex-direction:column;align-items:flex-start;gap:0;padding:clamp(32px,7vh,54px) 7%;overflow-y:auto;border-top:1px solid rgba(var(--gold-rgb),.25);background:linear-gradient(180deg,rgba(var(--ink-rgb),.99),rgba(var(--surface-rgb),.98));box-shadow:0 18px 36px rgba(0,0,0,.24);transform:translateY(-20px);opacity:0;visibility:hidden;pointer-events:none;transition:transform .48s cubic-bezier(.22,1,.36,1),opacity .32s ease,visibility 0s linear .48s}
+  .site-header nav::before{content:"MOONDORA / NAVIGATION";display:block;width:100%;margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid rgba(var(--gold-rgb),.18);font-family:Arial,sans-serif;font-size:9px;letter-spacing:.3em;color:var(--gold)}
+  .site-header nav.open{transform:none;opacity:1;visibility:visible;pointer-events:auto;transition:transform .48s cubic-bezier(.22,1,.36,1),opacity .32s ease,visibility 0s}
+  .site-header nav>a{width:100%;font-family:Georgia,serif;font-size:clamp(30px,8vw,36px);text-transform:none;letter-spacing:-.02em;padding:10px 0;border-bottom:1px solid rgba(var(--gold-rgb),.12);opacity:0;transform:translateY(-8px);transition:transform .35s ease,opacity .28s ease}
+  .site-header nav.open>a{opacity:1;transform:none}
+  .site-header nav.open>a:nth-child(1){transition-delay:.04s}
+  .site-header nav.open>a:nth-child(2){transition-delay:.08s}
+  .site-header nav.open>a:nth-child(3){transition-delay:.12s}
+  .site-header nav.open>a:nth-child(4){transition-delay:.16s}
   .site-header nav>a::after{display:none}
-  .site-header nav>a.nav-booking{width:max-content;min-width:142px;height:46px;min-height:46px;margin-top:22px;padding:0 24px;font-family:Arial,sans-serif;font-size:10px;letter-spacing:.16em}
+  .site-header nav>a.nav-booking{width:max-content;min-width:142px;height:46px;min-height:46px;margin-top:22px;padding:0 24px;font-family:Arial,sans-serif;font-size:10px;letter-spacing:.16em;border:1px solid rgba(var(--gold-rgb),.72);transition:transform .35s ease,opacity .28s ease,border-color .35s,color .35s}
+  .site-header nav.open>a.nav-booking{transition-delay:.2s}
   .hero{height:82svh;min-height:580px;padding:max(128px,calc(66px + 8svh)) 6% max(80px,11svh)}
   .hero-atmosphere canvas{display:none!important}
   .heroimage{inset:0;opacity:.62;mask-image:linear-gradient(90deg,transparent,#000 15%)}
