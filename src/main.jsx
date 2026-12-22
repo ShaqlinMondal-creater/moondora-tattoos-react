@@ -37,19 +37,29 @@ function MagneticLink({ href, children, className = 'cta', onClick }) {
   const ref = useRef(null);
   useEffect(() => {
     const el = ref.current;
-    if (!el || !window.matchMedia('(pointer: fine)').matches) return;
+    if (!el || !window.matchMedia('(pointer: fine)').matches || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let bounds;
+    const moveX = gsap.quickTo(el, 'x', { duration: 0.28, ease: 'power2.out' });
+    const moveY = gsap.quickTo(el, 'y', { duration: 0.28, ease: 'power2.out' });
+    const measure = () => { bounds = el.getBoundingClientRect(); };
     const move = (event) => {
-      const rect = el.getBoundingClientRect();
-      const x = (event.clientX - rect.left - rect.width / 2) * 0.12;
-      const y = (event.clientY - rect.top - rect.height / 2) * 0.12;
-      gsap.to(el, { x, y, duration: 0.35, ease: 'power2.out' });
+      if (!bounds) return;
+      moveX((event.clientX - bounds.left - bounds.width / 2) * 0.1);
+      moveY((event.clientY - bounds.top - bounds.height / 2) * 0.1);
     };
-    const reset = () => gsap.to(el, { x: 0, y: 0, duration: 0.5, ease: 'elastic.out(1, .45)' });
+    const reset = () => {
+      bounds = null;
+      moveX(0);
+      moveY(0);
+    };
+    el.addEventListener('pointerenter', measure);
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerleave', reset);
     return () => {
+      el.removeEventListener('pointerenter', measure);
       el.removeEventListener('pointermove', move);
       el.removeEventListener('pointerleave', reset);
+      gsap.killTweensOf(el);
     };
   }, []);
   return <a ref={ref} className={className} href={href} onClick={onClick}>{children}</a>;
@@ -64,6 +74,12 @@ function HeroAtmosphere() {
     let camera;
     let points;
     let disposed = false;
+    let inView = false;
+    let lastRender = 0;
+    let resizeObserver;
+    let visibilityObserver;
+    let move;
+    let updateRendering;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const lowPower = window.matchMedia('(max-width: 700px)').matches;
     if (reduced || lowPower) return undefined;
@@ -71,14 +87,14 @@ function HeroAtmosphere() {
     import('three').then((THREE) => {
       if (disposed || !host.current) return;
       renderer = new THREE.WebGLRenderer({ alpha: true, antialias: false, powerPreference: 'low-power' });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
       renderer.setSize(host.current.clientWidth, host.current.clientHeight);
       host.current.appendChild(renderer.domElement);
       scene = new THREE.Scene();
       camera = new THREE.PerspectiveCamera(38, host.current.clientWidth / host.current.clientHeight, 0.1, 100);
       camera.position.z = 5;
 
-      const count = 450;
+      const count = 240;
       const positions = new Float32Array(count * 3);
       for (let i = 0; i < count; i += 1) {
         positions[i * 3] = (Math.random() - 0.5) * 8;
@@ -92,32 +108,53 @@ function HeroAtmosphere() {
       scene.add(points);
 
       const pointer = { x: 0, y: 0 };
-      const move = (event) => {
+      move = (event) => {
         pointer.x = (event.clientX / window.innerWidth - 0.5) * 0.32;
         pointer.y = (event.clientY / window.innerHeight - 0.5) * 0.32;
       };
       window.addEventListener('pointermove', move);
-      const animate = () => {
-        if (!host.current) return;
-        points.rotation.y += 0.00035;
-        points.rotation.x += (pointer.y - points.rotation.x) * 0.015;
-        points.rotation.z += (pointer.x - points.rotation.z) * 0.012;
-        renderer.render(scene, camera);
+      const animate = (time) => {
+        if (disposed || !inView || document.visibilityState !== 'visible') return;
+        if (time - lastRender >= 1000 / 30) {
+          points.rotation.y += 0.0006;
+          points.rotation.x += (pointer.y - points.rotation.x) * 0.025;
+          points.rotation.z += (pointer.x - points.rotation.z) * 0.02;
+          renderer.render(scene, camera);
+          lastRender = time;
+        }
         frame = window.requestAnimationFrame(animate);
       };
-      animate();
-      host.current._moveThree = move;
+      updateRendering = () => {
+        const shouldRender = inView && document.visibilityState === 'visible';
+        if (shouldRender && !frame) frame = window.requestAnimationFrame(animate);
+        if (!shouldRender && frame) {
+          window.cancelAnimationFrame(frame);
+          frame = 0;
+        }
+      };
+      visibilityObserver = new IntersectionObserver(([entry]) => {
+        inView = entry.isIntersecting;
+        updateRendering();
+      }, { threshold: 0 });
+      visibilityObserver.observe(host.current);
+      document.addEventListener('visibilitychange', updateRendering);
+      resizeObserver = new ResizeObserver(([entry]) => {
+        const { width, height } = entry.contentRect;
+        if (!width || !height || !renderer) return;
+        renderer.setSize(width, height, false);
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+      });
+      resizeObserver.observe(host.current);
     });
 
     return () => {
       disposed = true;
-      window.cancelAnimationFrame(frame);
-      if (host.current?._moveThree) window.removeEventListener('pointermove', host.current._moveThree);
-      if (renderer) {
-        renderer.dispose();
-        renderer.forceContextLoss();
-        renderer.domElement?.remove();
-      }
+      if (frame) window.cancelAnimationFrame(frame);
+      if (move) window.removeEventListener('pointermove', move);
+      document.removeEventListener('visibilitychange', updateRendering);
+      visibilityObserver?.disconnect();
+      resizeObserver?.disconnect();
       scene?.traverse((object) => {
         if (object.geometry) object.geometry.dispose();
         if (object.material) {
@@ -125,6 +162,11 @@ function HeroAtmosphere() {
           else object.material.dispose();
         }
       });
+      if (renderer) {
+        renderer.dispose();
+        renderer.forceContextLoss();
+        renderer.domElement?.remove();
+      }
     };
   }, []);
   return <div ref={host} className="hero-atmosphere" aria-hidden="true" />;
@@ -239,10 +281,14 @@ function Home() {
     const ctx = gsap.context(() => {
       gsap.from('.heroCopy > *', { y: 32, opacity: 0, duration: 1.1, stagger: 0.11, ease: 'power3.out', delay: 0.15 });
       gsap.from('.heroimage', { scale: 1.08, opacity: 0, duration: 1.8, ease: 'power2.out' });
-      gsap.utils.toArray('.process-step').forEach((step, index) => {
-        gsap.from(step, { y: 35, opacity: 0, duration: 0.8, delay: index * 0.08, scrollTrigger: { trigger: step, start: 'top 88%' } });
+      gsap.from('.process-step', {
+        y: 24,
+        opacity: 0,
+        duration: 0.7,
+        stagger: 0.08,
+        ease: 'power2.out',
+        scrollTrigger: { trigger: '.process', start: 'top 82%', once: true }
       });
-      gsap.to('.philosophy-image', { yPercent: 12, ease: 'none', scrollTrigger: { trigger: '.philosophy', start: 'top bottom', end: 'bottom top', scrub: 1.2 } });
     });
     return () => ctx.revert();
   }, []);
@@ -258,7 +304,7 @@ function Home() {
           <p className="hero-line">Ink. Identity. Impermanence.</p>
           <Book />
         </div>
-        <a className="scrollcue" href="#chapter">Scroll to explore <span>↓</span></a>
+        <a className="scrollcue" href="#chapter">Scroll to explore <span aria-hidden="true" /></a>
       </section>
       <div className="ticker" aria-label="The art of permanence"><div><span>THE ART OF PERMANENCE — STORIES IN SKIN — ANCIENT SYMBOLS, MODERN EXPRESSION — BEYOND THE ORDINARY — </span><span aria-hidden="true">THE ART OF PERMANENCE — STORIES IN SKIN — ANCIENT SYMBOLS, MODERN EXPRESSION — BEYOND THE ORDINARY — </span></div></div>
 
@@ -358,7 +404,7 @@ function Header({ page }) {
   const links = [['home', 'Home'], ['gallery', 'Gallery'], ['about', 'About'], ['contact', 'Contact']];
   return (
     <header className={solid ? 'site-header solid' : 'site-header'}>
-      <a className="logo" href="#home" aria-label="Moondora Tattoos home">MOONDORA<small>TATTOOS / INDIA</small></a>
+      <a className="logo" href="#home" aria-label="Moondora Tattoos home"><span className="wordmark">M<span className="moon-mark">◐</span>ONDORA</span><small>TATTOOS / INDIA</small></a>
       <button className="menu-toggle" type="button" aria-expanded={open} aria-controls="main-navigation" onClick={() => setOpen((value) => !value)}><span/><span/></button>
       <nav id="main-navigation" className={open ? 'open' : ''} aria-label="Main navigation">
         {links.map(([path, label]) => <a key={path} href={`#${path}`} aria-current={page === path ? 'page' : undefined}>{label}</a>)}
@@ -372,7 +418,7 @@ function Footer() {
   const backTop = (event) => { event.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   return (
     <footer>
-      <div className="footer-brand"><a className="footer-wordmark" href="#home">MOONDORA</a><p>Stories in skin. Personal symbols, drawn with intention.</p></div>
+      <div className="footer-brand"><a className="footer-wordmark" href="#home">M<span className="moon-mark">◐</span>ONDORA</a><p>Stories in skin. Personal symbols, drawn with intention.</p></div>
       <nav aria-label="Footer navigation">
         <a href="#home">Home</a><a href="#gallery">Gallery</a><a href="#about">About</a><a href="#contact">Contact</a><a href="#aftercare">Aftercare</a>
       </nav>
