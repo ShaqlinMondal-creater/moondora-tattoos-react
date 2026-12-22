@@ -3,25 +3,38 @@ import gsap from 'gsap';
 
 let introClaimed = false;
 
-export function BrandLockup({
+export function BrandWordmark({
   animated = false,
   leadingRef,
   firstMoonRef,
   secondMoonRef,
-  trailingRef,
-  subtitleRef
+  firstBlinkRef,
+  secondBlinkRef,
+  trailingRef
 }) {
   const partClass = animated ? 'brand-intro-part' : '';
   const moonClass = animated ? 'moon-mark brand-intro-part' : 'moon-mark';
 
   return (
-    <>
-      <span className={`wordmark${animated ? ' brand-intro-wordmark' : ''}`}>
-        <span ref={leadingRef} className={partClass}>M</span>
-        <span ref={firstMoonRef} className={moonClass}>◐</span>
-        <span ref={secondMoonRef} className={moonClass}>◐</span>
-        <span ref={trailingRef} className={partClass}>NDORA</span>
+    <span className={`wordmark${animated ? ' brand-intro-wordmark' : ''}`}>
+      <span ref={leadingRef} className={partClass}>M</span>
+      <span ref={firstMoonRef} className={moonClass} aria-hidden="true">
+        <span className="moon-mark-symbol">◓</span>
+        <span ref={firstBlinkRef} className="moon-mark-lower" />
       </span>
+      <span ref={secondMoonRef} className={moonClass} aria-hidden="true">
+        <span className="moon-mark-symbol">◓</span>
+        <span ref={secondBlinkRef} className="moon-mark-lower" />
+      </span>
+      <span ref={trailingRef} className={partClass}>NDORA</span>
+    </span>
+  );
+}
+
+export function BrandLockup({ subtitleRef, ...wordmarkProps }) {
+  return (
+    <>
+      <BrandWordmark {...wordmarkProps} />
       <small ref={subtitleRef}>TATTOOS / INDIA</small>
     </>
   );
@@ -39,6 +52,8 @@ export default function BrandIntro({ active, navbarLogoRef }) {
   const leadingRef = useRef(null);
   const firstMoonRef = useRef(null);
   const secondMoonRef = useRef(null);
+  const firstBlinkRef = useRef(null);
+  const secondBlinkRef = useRef(null);
   const trailingRef = useRef(null);
   const subtitleRef = useRef(null);
 
@@ -97,7 +112,8 @@ export default function BrandIntro({ active, navbarLogoRef }) {
     });
     gsap.set([leadingRef.current, trailingRef.current], { y: 8, autoAlpha: 0 });
     gsap.set(subtitleRef.current, { y: 6, autoAlpha: 0 });
-    gsap.set(moons, { y: 0, rotate: 0, autoAlpha: 0, transformOrigin: '50% 50%' });
+    gsap.set(moons, { y: 0, autoAlpha: 0 });
+    gsap.set([firstBlinkRef.current, secondBlinkRef.current], { yPercent: 0 });
 
     try {
       timeline = gsap.timeline({ onComplete: finish });
@@ -116,43 +132,39 @@ export default function BrandIntro({ active, navbarLogoRef }) {
         }, .03)
         .fromTo(firstMoonRef.current, {
           y: -116,
-          rotate: 90,
           autoAlpha: 0
         }, {
           y: 0,
-          rotate: 0,
           autoAlpha: 1,
           duration: .5,
           ease: 'power3.out'
         }, .25)
         .fromTo(secondMoonRef.current, {
           y: 116,
-          rotate: -90,
           autoAlpha: 0
         }, {
           y: 0,
-          rotate: 0,
           autoAlpha: 1,
           duration: .5,
           ease: 'power3.out'
         }, .25)
-        .to(moons, {
-          rotate: 78,
+        .to([firstBlinkRef.current, secondBlinkRef.current], {
+          yPercent: -70,
           duration: .1,
           ease: 'power2.in'
         }, .75)
-        .to(moons, {
-          rotate: 0,
+        .to([firstBlinkRef.current, secondBlinkRef.current], {
+          yPercent: 0,
           duration: .15,
           ease: 'power2.out'
         }, .85)
-        .to(moons, {
-          rotate: 78,
+        .to([firstBlinkRef.current, secondBlinkRef.current], {
+          yPercent: -70,
           duration: .1,
           ease: 'power2.in'
         }, 1.1)
-        .to(moons, {
-          rotate: 0,
+        .to([firstBlinkRef.current, secondBlinkRef.current], {
+          yPercent: 0,
           duration: .15,
           ease: 'power2.out'
         }, 1.2)
@@ -190,6 +202,8 @@ export default function BrandIntro({ active, navbarLogoRef }) {
           leadingRef={leadingRef}
           firstMoonRef={firstMoonRef}
           secondMoonRef={secondMoonRef}
+          firstBlinkRef={firstBlinkRef}
+          secondBlinkRef={secondBlinkRef}
           trailingRef={trailingRef}
           subtitleRef={subtitleRef}
         />

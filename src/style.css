@@ -24,7 +24,9 @@ h2 em{color:var(--gold);font-weight:400}
 .site-header.gallery-header{background:rgba(var(--ink-rgb),.94);border-color:rgba(var(--gold-rgb),.18);backdrop-filter:blur(14px)}
 .logo{font-family:Georgia,serif;font-size:23px;letter-spacing:.12em;line-height:1}
 .wordmark{white-space:nowrap}
-.moon-mark{color:var(--gold);letter-spacing:.08em}
+.moon-mark{position:relative;display:inline-block;color:var(--gold);letter-spacing:.08em;line-height:inherit;vertical-align:baseline}
+.moon-mark-symbol{display:inline-block;line-height:inherit}
+.moon-mark-lower{position:absolute;top:50%;right:0;bottom:0;left:0;background:var(--ink);clip-path:ellipse(50% 100% at 50% 0%);will-change:transform}
 .logo small{display:block;margin-top:7px;font-family:Arial,sans-serif;font-size:7px;letter-spacing:.38em;color:#bca16e}
 .brand-intro-overlay{position:fixed;z-index:100;inset:0;display:grid;place-items:center;overflow:hidden;pointer-events:none}
 .brand-intro-backdrop{position:absolute;inset:0;background:var(--ink);will-change:opacity}
@@ -95,6 +97,8 @@ h2 em{color:var(--gold);font-weight:400}
 .sketch-pause{position:absolute;right:14px;bottom:14px;border:0;border-bottom:1px solid rgba(var(--amber-rgb),.5);padding:5px 2px;background:transparent;color:#71542d;font-family:Arial,sans-serif;font-size:8px;text-transform:uppercase;letter-spacing:.16em}
 
 .gallery-section>h2{margin-bottom:clamp(32px,4vw,54px)}
+.gallery-section .gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;columns:initial}
+.gallery-section .work,.gallery-section .work:nth-child(3n+2){display:block;width:100%;margin:0}
 .gallery{columns:3 280px;column-gap:20px;margin:28px 0 42px}
 .work{position:relative;width:100%;display:inline-block;border:0;padding:0;margin:0 0 20px;background:var(--surface);color:inherit;text-align:left;overflow:hidden;break-inside:avoid}
 .work:nth-child(3n+2){margin-top:24px}
@@ -159,6 +163,7 @@ dialog p{text-align:center;margin:10px 0 0;font-size:14px}
 .artwork-related-card:focus-visible{outline:1px solid var(--gold);outline-offset:2px}
 .artwork-related-list::-webkit-scrollbar{display:none}
 .artwork-flight-image{position:fixed;z-index:60;pointer-events:none;object-fit:contain;will-change:top,left,width,height}
+.artwork-preserved-image{position:fixed;z-index:59;pointer-events:none;object-fit:contain}
 .studio{max-width:none;width:100%;background:var(--surface);padding-inline:max(7%,calc((100% - 1280px)/2))}
 .studio>div:last-child{max-width:520px}
 .studio .imageframe{height:min(680px,70vh);overflow:hidden}
@@ -296,6 +301,7 @@ dialog p{text-align:center;margin:10px 0 0;font-size:14px}
 @keyframes bookingModalEnter{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
 
 @media(max-width:900px){
+  .gallery-section .gallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
   .process{grid-template-columns:1fr 1fr}
   .process::before{display:none}
   .process-step{text-align:left;border-top:1px solid rgba(var(--gold-rgb),.25);padding-top:22px}
@@ -342,6 +348,7 @@ dialog p{text-align:center;margin:10px 0 0;font-size:14px}
   .heroCopy{width:94%}
   .hero h1{font-size:clamp(66px,20vw,105px);margin-bottom:38px}
   .hero-line{font-size:17px}
+  .gallery-section .gallery{gap:10px}
   .scrollcue{left:50%;bottom:16px;gap:9px;font-size:7px}
   .scrollcue span{height:19px}
   .ticker{padding:7px 0}

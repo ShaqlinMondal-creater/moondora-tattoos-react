@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { createRoot } from 'react-dom/client';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import BrandIntro, { BrandLockup } from './components/BrandIntro.jsx';
+import BrandIntro, { BrandLockup, BrandWordmark } from './components/BrandIntro.jsx';
 import SymbolicAtmosphere from './components/SymbolicAtmosphere.jsx';
 import './style.css';
 
@@ -16,13 +16,94 @@ const works = ['Anubis', 'Butterfly', 'Koi', 'Eagle', 'Botanical', 'Mandala', 'M
 }));
 const photo = (id) => `${import.meta.env.BASE_URL}assets/${id}.webp`;
 let pendingArtworkTransition = null;
+let artworkNavigationRequest = 0;
 
-function navigateToArtwork(event, work) {
-  const image = event.currentTarget.querySelector('img');
-  if (image) {
-    const { left, top, width, height } = image.getBoundingClientRect();
-    if (width && height) pendingArtworkTransition = { id: work.id, rect: { left, top, width, height } };
+function decodeImage(image) {
+  image.loading = 'eager';
+  if (typeof image.decode === 'function') return image.decode();
+  if (image.complete) {
+    return image.naturalWidth > 0
+      ? Promise.resolve()
+      : Promise.reject(new Error(`Artwork image failed to load: ${image.src}`));
   }
+
+  return new Promise((resolve, reject) => {
+    image.addEventListener('load', resolve, { once: true });
+    image.addEventListener('error', () => reject(new Error(`Artwork image failed to load: ${image.src}`)), { once: true });
+  });
+}
+
+function setTransitionImage(image, className, rect) {
+  image.className = className;
+  image.alt = '';
+  image.setAttribute('aria-hidden', 'true');
+  image.style.cssText = '';
+  Object.assign(image.style, {
+    left: `${rect.left}px`,
+    top: `${rect.top}px`,
+    width: `${rect.width}px`,
+    height: `${rect.height}px`
+  });
+  document.body.appendChild(image);
+}
+
+async function navigateToArtwork(event, work) {
+  const sourceImage = event.currentTarget.querySelector('img');
+  if (!sourceImage) {
+    window.location.hash = `artwork/${work.id}`;
+    return;
+  }
+
+  const request = ++artworkNavigationRequest;
+  const currentHash = window.location.hash;
+  const flightImage = sourceImage.cloneNode(false);
+  const previousSource = document.querySelector('.artwork-main-image');
+  const previousImage = previousSource?.cloneNode(false);
+
+  try {
+    await Promise.all([
+      decodeImage(sourceImage),
+      decodeImage(flightImage),
+      ...(previousImage ? [decodeImage(previousImage)] : [])
+    ]);
+  } catch (error) {
+    console.error('Unable to decode artwork images for the transition:', error);
+    return;
+  }
+
+  if (request !== artworkNavigationRequest || window.location.hash !== currentHash || !sourceImage.isConnected) return;
+
+  const { left, top, width, height } = sourceImage.getBoundingClientRect();
+  if (!width || !height) {
+    window.location.hash = `artwork/${work.id}`;
+    return;
+  }
+
+  const rect = { left, top, width, height };
+  let preservedRect;
+  if (previousImage && previousSource?.isConnected) {
+    const bounds = previousSource.getBoundingClientRect();
+    if (bounds.width && bounds.height) {
+      preservedRect = { left: bounds.left, top: bounds.top, width: bounds.width, height: bounds.height };
+      previousImage.className = 'artwork-preserved-image';
+      previousImage.style.cssText = '';
+      Object.assign(previousImage.style, {
+        left: `${preservedRect.left}px`,
+        top: `${preservedRect.top}px`,
+        width: `${preservedRect.width}px`,
+        height: `${preservedRect.height}px`
+      });
+      document.body.appendChild(previousImage);
+    }
+  }
+
+  setTransitionImage(flightImage, 'artwork-flight-image', rect);
+  pendingArtworkTransition = {
+    id: work.id,
+    rect,
+    flightImage,
+    previousImage: preservedRect ? previousImage : null
+  };
   window.location.hash = `artwork/${work.id}`;
 }
 
@@ -149,7 +230,7 @@ function Sketch() {
 function Gallery({ featured = false, onSelect = () => {} }) {
   const [filter, setFilter] = useState('All');
   const [selected, setSelected] = useState(null);
-  const [visible, setVisible] = useState(featured ? 8 : works.length);
+  const [visible, setVisible] = useState(featured ? 9 : works.length);
   const dialog = useRef(null);
   const galleryRef = useRef(null);
 
@@ -235,43 +316,53 @@ function ArtworkPage({ work }) {
       }
     }
 
-    let flightImage;
+    let flightImage = transition?.flightImage;
+    let previousImage = transition?.previousImage;
     let flightTween;
+    let cancelled = false;
     const image = imageRef.current;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    if (transition && image && frameRef.current && !reducedMotion) {
-      const target = frameRef.current.getBoundingClientRect();
-      flightImage = document.createElement('img');
-      flightImage.className = 'artwork-flight-image';
-      flightImage.src = photo(work.id);
-      flightImage.alt = '';
-      flightImage.setAttribute('aria-hidden', 'true');
-      Object.assign(flightImage.style, {
-        left: `${transition.rect.left}px`,
-        top: `${transition.rect.top}px`,
-        width: `${transition.rect.width}px`,
-        height: `${transition.rect.height}px`
-      });
-      document.body.appendChild(flightImage);
-      flightTween = gsap.to(flightImage, {
-        left: target.left,
-        top: target.top,
-        width: target.width,
-        height: target.height,
-        duration: .92,
-        ease: 'power3.inOut',
-        onComplete: () => {
-          gsap.set(image, { autoAlpha: 1 });
-          setTransitioning(false);
-          flightImage?.remove();
+    const revealDestination = () => {
+      if (image) gsap.set(image, { autoAlpha: 1 });
+      setTransitioning(false);
+      flightImage?.remove();
+      previousImage?.remove();
+    };
+
+    if (transition && image && frameRef.current && flightImage) {
+      decodeImage(image).then(() => {
+        if (cancelled) return;
+        if (reducedMotion) {
+          revealDestination();
+          return;
         }
+
+        const target = frameRef.current.getBoundingClientRect();
+        flightTween = gsap.to(flightImage, {
+          left: target.left,
+          top: target.top,
+          width: target.width,
+          height: target.height,
+          duration: .92,
+          ease: 'power3.inOut',
+          onComplete: revealDestination
+        });
+      }).catch((error) => {
+        if (cancelled) return;
+        console.error('Unable to decode the destination artwork:', error);
+        revealDestination();
       });
+    } else {
+      flightImage?.remove();
+      previousImage?.remove();
     }
 
     return () => {
+      cancelled = true;
       flightTween?.kill();
       flightImage?.remove();
+      previousImage?.remove();
     };
   }, [work.id]);
 
@@ -370,58 +461,58 @@ function Home({ brandIntroActive, navbarLogoRef }) {
         ease: 'none',
         scrollTrigger: { trigger: '.philosophy', start: 'top bottom', end: 'bottom top', scrub: .9 }
       });
-      gsap.timeline({ scrollTrigger: { trigger: '.philosophy', start: 'top 76%', once: true } })
-        .fromTo('.philosophy .eyebrow', { x: -18, autoAlpha: 0 }, { x: 0, autoAlpha: 1, duration: .65, immediateRender: false })
+      gsap.timeline({ scrollTrigger: { trigger: '.philosophy', start: 'top 90%', once: true } })
+        .fromTo('.philosophy .eyebrow', { x: -18, autoAlpha: 0 }, { x: 0, autoAlpha: 1, duration: .5, immediateRender: false })
         .fromTo('.philosophy h2', { clipPath: 'inset(0 0 100% 0)', y: 24 }, {
-          clipPath: 'inset(0 0 0% 0)', y: 0, duration: .88, ease: 'power3.out', immediateRender: false
-        }, '-=.12')
+          clipPath: 'inset(0 0 0% 0)', y: 0, duration: .68, ease: 'power3.out', immediateRender: false
+        }, '-=.1')
         .fromTo('.philosophy-copy > p:last-child', { y: 18, autoAlpha: 0 }, {
-          y: 0, autoAlpha: 1, duration: .62, immediateRender: false
-        }, '-=.4');
+          y: 0, autoAlpha: 1, duration: .45, immediateRender: false
+        }, '-=.28');
 
-      gsap.timeline({ scrollTrigger: { trigger: '.notebook', start: 'top 78%', once: true } })
+      gsap.timeline({ scrollTrigger: { trigger: '.notebook', start: 'top 90%', once: true } })
         .fromTo('.notebook .sketch', { clipPath: 'inset(0 100% 0 0)' }, {
-          clipPath: 'inset(0 0% 0 0)', duration: .9, ease: 'power3.inOut', immediateRender: false
+          clipPath: 'inset(0 0% 0 0)', duration: .65, ease: 'power3.inOut', immediateRender: false
         })
         .fromTo('.notebook > div:last-child > *', { y: 12, autoAlpha: 0 }, {
-          y: 0, autoAlpha: 1, duration: .6, stagger: .1, immediateRender: false
-        }, '-=.45');
+          y: 0, autoAlpha: 1, duration: .42, stagger: .06, immediateRender: false
+        }, '-=.28');
 
-      gsap.timeline({ scrollTrigger: { trigger: '.gallery-section', start: 'top 78%', once: true } })
+      gsap.timeline({ scrollTrigger: { trigger: '.gallery-section', start: 'top 90%', once: true } })
         .fromTo('.gallery-section > .eyebrow', { y: 14, autoAlpha: 0 }, {
-          y: 0, autoAlpha: 1, duration: .6, immediateRender: false
+          y: 0, autoAlpha: 1, duration: .45, immediateRender: false
         })
         .fromTo('.gallery-section > h2', { clipPath: 'inset(0 0 100% 0)', y: 20 }, {
-          clipPath: 'inset(0 0 0% 0)', y: 0, duration: .78, immediateRender: false
-        }, '-=.18')
+          clipPath: 'inset(0 0 0% 0)', y: 0, duration: .62, immediateRender: false
+        }, '-=.12')
         .fromTo('.gallery-section .work-image', { clipPath: 'inset(0 0 100% 0)', y: 18 }, {
-          clipPath: 'inset(0 0 0% 0)', y: 0, duration: .72, stagger: .07, ease: 'power3.out', immediateRender: false
-        }, '-=.32');
+          clipPath: 'inset(0 0 0% 0)', y: 0, duration: .58, stagger: .035, ease: 'power3.out', immediateRender: false
+        }, '-=.24');
 
-      gsap.timeline({ scrollTrigger: { trigger: '.studio', start: 'top 76%', once: true } })
+      gsap.timeline({ scrollTrigger: { trigger: '.studio', start: 'top 90%', once: true } })
         .fromTo('.studio .imageframe', { clipPath: 'inset(0 100% 0 0)' }, {
-          clipPath: 'inset(0 0% 0 0)', duration: 1.05, ease: 'power3.inOut', immediateRender: false
+          clipPath: 'inset(0 0% 0 0)', duration: .8, ease: 'power3.inOut', immediateRender: false
         })
         .fromTo('.studio .imageframe img', { scale: 1.12 }, {
-          scale: 1, duration: 1.3, ease: 'power2.out', immediateRender: false
+          scale: 1, duration: .9, ease: 'power2.out', immediateRender: false
         }, '<')
         .fromTo('.studio > div:last-child > *', { x: 24, autoAlpha: 0 }, {
-          x: 0, autoAlpha: 1, duration: .7, stagger: .1, immediateRender: false
-        }, '-=.55');
+          x: 0, autoAlpha: 1, duration: .5, stagger: .06, immediateRender: false
+        }, '-=.38');
 
       gsap.timeline({
         scrollTrigger: {
           trigger: '.process',
-          start: 'top 78%',
+          start: 'top 88%',
           end: 'bottom 70%',
-          scrub: .6
+          scrub: .45
         }
       })
         .fromTo('.process', { '--process-progress': 0 }, {
           '--process-progress': 1, ease: 'none', immediateRender: false
         })
         .fromTo('.process-step', { y: 24, autoAlpha: .35 }, {
-          y: 0, autoAlpha: 1, stagger: .14, ease: 'none', immediateRender: false
+          y: 0, autoAlpha: 1, stagger: .07, ease: 'none', immediateRender: false
         }, 0);
 
       gsap.fromTo('.aftercare-image', { scale: 1.08, yPercent: -4 }, {
@@ -430,27 +521,27 @@ function Home({ brandIntroActive, navbarLogoRef }) {
         ease: 'none',
         scrollTrigger: { trigger: '.aftercare', start: 'top bottom', end: 'bottom top', scrub: 1 }
       });
-      gsap.timeline({ scrollTrigger: { trigger: '.aftercare', start: 'top 76%', once: true } })
+      gsap.timeline({ scrollTrigger: { trigger: '.aftercare', start: 'top 90%', once: true } })
         .fromTo('.aftercare-copy .eyebrow', { x: -16, autoAlpha: 0 }, {
-          x: 0, autoAlpha: 1, duration: .65, immediateRender: false
+          x: 0, autoAlpha: 1, duration: .5, immediateRender: false
         })
         .fromTo('.aftercare-copy h2', { clipPath: 'inset(0 0 100% 0)', y: 22 }, {
-          clipPath: 'inset(0 0 0% 0)', y: 0, duration: .95, immediateRender: false
-        }, '-=.12')
+          clipPath: 'inset(0 0 0% 0)', y: 0, duration: .7, immediateRender: false
+        }, '-=.1')
         .fromTo('.aftercare-copy > p:not(.eyebrow), .aftercare-copy .cta', { y: 18, autoAlpha: 0 }, {
-          y: 0, autoAlpha: 1, duration: .7, stagger: .12, immediateRender: false
-        }, '-=.32');
+          y: 0, autoAlpha: 1, duration: .5, stagger: .06, immediateRender: false
+        }, '-=.26');
 
-      gsap.timeline({ scrollTrigger: { trigger: '.closing', start: 'top 78%', once: true } })
+      gsap.timeline({ scrollTrigger: { trigger: '.closing', start: 'top 90%', once: true } })
         .fromTo('.closing .eyebrow', { y: 16, autoAlpha: 0 }, {
-          y: 0, autoAlpha: 1, duration: .65, immediateRender: false
+          y: 0, autoAlpha: 1, duration: .5, immediateRender: false
         })
         .fromTo('.closing h2', { scale: .96, y: 28, autoAlpha: 0 }, {
-          scale: 1, y: 0, autoAlpha: 1, duration: 1, ease: 'power3.out', immediateRender: false
-        }, '-=.16')
+          scale: 1, y: 0, autoAlpha: 1, duration: .75, ease: 'power3.out', immediateRender: false
+        }, '-=.12')
         .fromTo('.closing .cta', { y: 16, autoAlpha: 0 }, {
-          y: 0, autoAlpha: 1, duration: .7, immediateRender: false
-        }, '-=.38');
+          y: 0, autoAlpha: 1, duration: .55, immediateRender: false
+        }, '-=.3');
     }, story.current);
     return () => ctx.revert();
   }, []);
@@ -815,7 +906,7 @@ function Footer() {
     <footer className="site-footer">
       <div className="footer-grid">
         <div className="footer-brand">
-          <a className="footer-wordmark" href="#home" aria-label="Moondora Tattoos home">M<span className="moon-mark">◐</span><span className="moon-mark">◐</span>NDORA</a>
+          <a className="footer-wordmark" href="#home" aria-label="Moondora Tattoos home"><BrandWordmark /></a>
           <p className="footer-intro">Stories in skin. Personal symbols, drawn with intention.</p>
           <p className="footer-origin">Independent artistry <span aria-hidden="true">/</span> India</p>
         </div>
