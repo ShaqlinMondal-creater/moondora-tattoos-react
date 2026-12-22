@@ -151,6 +151,7 @@ function makeSymbolGeometry(THREE, kind) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
+  geometry.computeVertexNormals();
   geometry.computeBoundingSphere();
   return geometry;
 }
@@ -185,6 +186,12 @@ export default function SymbolicAtmosphere() {
       scene = new THREE.Scene();
       camera = new THREE.PerspectiveCamera(44, width / height, 0.1, 80);
       camera.position.z = 10;
+      const ambientLight = new THREE.AmbientLight(0x85683f, .78);
+      const amberLight = new THREE.PointLight(0xe1a54e, 1.2, 22, 2);
+      const inkLight = new THREE.PointLight(0x713921, .5, 18, 2);
+      amberLight.position.set(3.2, 1.8, 4);
+      inkLight.position.set(-3.2, -1.6, 3.5);
+      scene.add(ambientLight, amberLight, inkLight);
 
       const types = [
         'sacred-geometry', 'mandala', 'sun-crescent', 'lunar-phases', 'orbital-triangle',
@@ -205,7 +212,7 @@ export default function SymbolicAtmosphere() {
         const depth = foreground ? 1.6 + Math.random() * .55 : -1.9 + Math.random() * 3.2;
         const color = colors[index % colors.length];
         const geometry = geometries.get(type).clone();
-        const material = new THREE.MeshBasicMaterial({
+        const material = new THREE.MeshLambertMaterial({
           color,
           vertexColors: true,
           opacity: .25 + Math.random() * .06,
@@ -256,6 +263,8 @@ export default function SymbolicAtmosphere() {
         if (disposed || !inView || document.visibilityState !== 'visible') return;
         if (time - lastRender >= 1000 / 30) {
           const elapsed = (time - startTime) / 1000;
+          amberLight.position.set(3.2 + Math.sin(elapsed * .12) * 1.1, 1.8 + Math.cos(elapsed * .1) * .55, 4);
+          inkLight.position.set(-3.2 + Math.cos(elapsed * .09) * .8, -1.6 + Math.sin(elapsed * .11) * .5, 3.5);
           symbols.forEach((symbol) => {
             const data = symbol.userData;
             const depth = data.depth + Math.sin(elapsed * data.swaySpeed + data.phase * 6.28) * .42;
@@ -306,6 +315,8 @@ export default function SymbolicAtmosphere() {
         camera.updateProjectionMatrix();
       });
       resizeObserver.observe(host.current);
+    }).catch((error) => {
+      if (!disposed) console.error('Unable to load the Three.js hero atmosphere.', error);
     });
 
     return () => {

@@ -1,7 +1,8 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import SymbolicAtmosphere from './components/SymbolicAtmosphere.jsx';
 import './style.css';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -62,18 +63,51 @@ function Sketch() {
   const [scene, setScene] = useState(0);
   const [playing, setPlaying] = useState(true);
   const ref = useRef(null);
+  const svgRef = useRef(null);
 
   useEffect(() => {
     let timer;
+    let transition;
     const observer = new IntersectionObserver(([entry]) => {
       clearInterval(timer);
       if (entry.isIntersecting && playing && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        timer = window.setInterval(() => setScene((value) => (value + 1) % scenes.length), 6000);
+        timer = window.setInterval(() => {
+          if (!svgRef.current) return;
+          transition = gsap.to(svgRef.current, {
+            autoAlpha: 0,
+            scale: .97,
+            duration: .38,
+            ease: 'power2.in',
+            onComplete: () => setScene((value) => (value + 1) % scenes.length)
+          });
+        }, 6000);
       }
     }, { threshold: 0.25 });
     if (ref.current) observer.observe(ref.current);
-    return () => { clearInterval(timer); observer.disconnect(); };
+    return () => {
+      clearInterval(timer);
+      transition?.kill();
+      if (svgRef.current) gsap.set(svgRef.current, { autoAlpha: 1, scale: 1 });
+      observer.disconnect();
+    };
   }, [playing]);
+
+  useLayoutEffect(() => {
+    const svg = svgRef.current;
+    if (!svg || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const reveal = gsap.fromTo(svg, {
+      autoAlpha: 0,
+      scale: .97,
+      rotate: 1.2
+    }, {
+      autoAlpha: 1,
+      scale: 1,
+      rotate: 0,
+      duration: .62,
+      ease: 'power2.out'
+    });
+    return () => reveal.kill();
+  }, [scene]);
 
   const drawings = [
     <g key="geometry">{Array.from({ length: 12 }, (_, i) => <ellipse key={i} cx="150" cy="150" rx="48" ry="118" transform={`rotate(${i * 15} 150 150)`}/>)}</g>,
@@ -89,7 +123,7 @@ function Sketch() {
   return (
     <div ref={ref} className="sketch">
       <div className="paperhead">FIELD NOTES / 0{scene + 1}</div>
-      <svg key={scene} viewBox="0 0 300 300" role="img" aria-label={scenes[scene]}>
+      <svg ref={svgRef} key={scene} viewBox="0 0 300 300" role="img" aria-label={scenes[scene]}>
         {drawings[scene]}
       </svg>
       <p className="sketch-title" aria-live="polite">{scenes[scene]}</p>
@@ -166,6 +200,9 @@ function Home() {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
     const ctx = gsap.context(() => {
       gsap.timeline({ defaults: { ease: 'power3.out' } })
+        .fromTo('.hero-atmosphere', { autoAlpha: 0 }, {
+          autoAlpha: .84, duration: 1.4, ease: 'power2.out'
+        }, 0)
         .fromTo('.heroCopy .eyebrow', { y: 16, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .65 })
         .fromTo('.hero-title-char', { yPercent: 118, rotateX: -38, autoAlpha: 0 }, {
           yPercent: 0, rotateX: 0, autoAlpha: 1, duration: 1.05, stagger: .038, ease: 'power4.out'
@@ -272,6 +309,7 @@ function Home() {
     <div ref={story} className="home-story">
       <section className="hero" aria-labelledby="hero-title">
         <div className="heroimage"><img src={photo(12)} alt="Tattoo artist at work" fetchPriority="high" decoding="async" /></div>
+        <SymbolicAtmosphere />
         <div className="heroCopy">
           <p className="eyebrow">Independent tattoo artistry / India</p>
           <h1 id="hero-title" aria-label="Beyond the skin.">
@@ -347,23 +385,235 @@ function Home() {
   );
 }
 
+const bookingSlots = [
+  '10:00 AM – 11:30 AM',
+  '12:00 PM – 01:30 PM',
+  '02:30 PM – 03:30 PM',
+  '04:00 PM – 05:30 PM',
+  '06:00 PM – 07:30 PM'
+];
+const bookingWeekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const bookingMonthFormatter = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' });
+const bookingDateFormatter = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric' });
+const bookingDateKey = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
 function Booking() {
-  const [message, setMessage] = useState('');
+  const [today] = useState(() => {
+    const date = new Date();
+    date.setHours(0, 0, 0, 0);
+    return date;
+  });
+  const [month, setMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
+  const [selectedDate, setSelectedDate] = useState(null);
+  const [selectedSlot, setSelectedSlot] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('');
+  const [guestName, setGuestName] = useState('');
+  const [guestEmail, setGuestEmail] = useState('');
+  const [confirmed, setConfirmed] = useState(false);
+  const bookingDialog = useRef(null);
+
+  const maximumDate = new Date(today);
+  maximumDate.setDate(maximumDate.getDate() + 60);
+  const firstBookableMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+  const lastBookableMonth = new Date(maximumDate.getFullYear(), maximumDate.getMonth(), 1);
+  const bookedSlots = useMemo(() => new Map([
+    [2, [bookingSlots[0], bookingSlots[2]]],
+    [4, [bookingSlots[1]]],
+    [7, [bookingSlots[0], bookingSlots[4]]],
+    [10, [bookingSlots[2]]],
+    [14, [bookingSlots[1], bookingSlots[3]]],
+    [18, [bookingSlots[0]]],
+    [23, [bookingSlots[1], bookingSlots[2]]],
+    [28, [bookingSlots[4]]]
+  ].map(([offset, slots]) => {
+    const date = new Date(today);
+    date.setDate(date.getDate() + offset);
+    return [bookingDateKey(date), slots];
+  })), [today]);
+
+  const monthStart = new Date(month.getFullYear(), month.getMonth(), 1);
+  const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  const cellCount = Math.ceil((monthStart.getDay() + daysInMonth) / 7) * 7;
+  const calendarDays = Array.from({ length: cellCount }, (_, index) => {
+    const day = index - monthStart.getDay() + 1;
+    return day > 0 && day <= daysInMonth ? new Date(month.getFullYear(), month.getMonth(), day) : null;
+  });
+  const calendarWeeks = Array.from({ length: cellCount / 7 }, (_, index) => calendarDays.slice(index * 7, index * 7 + 7));
+  const monthIndex = month.getFullYear() * 12 + month.getMonth();
+  const firstMonthIndex = firstBookableMonth.getFullYear() * 12 + firstBookableMonth.getMonth();
+  const lastMonthIndex = lastBookableMonth.getFullYear() * 12 + lastBookableMonth.getMonth();
+  const canConfirm = guestName.trim() && guestEmail.trim() && paymentMethod && !confirmed;
+
+  useEffect(() => {
+    const dialog = bookingDialog.current;
+    if (!dialog) return;
+    if (selectedDate && selectedSlot && !dialog.open) dialog.showModal();
+    if ((!selectedDate || !selectedSlot) && dialog.open) dialog.close();
+  }, [selectedDate, selectedSlot]);
+
+  const clearSelection = () => {
+    setSelectedDate(null);
+    setSelectedSlot('');
+    setPaymentMethod('');
+    setConfirmed(false);
+  };
+  const changeMonth = (offset) => {
+    const nextMonth = new Date(month.getFullYear(), month.getMonth() + offset, 1);
+    const nextMonthIndex = nextMonth.getFullYear() * 12 + nextMonth.getMonth();
+    if (nextMonthIndex < firstMonthIndex || nextMonthIndex > lastMonthIndex) return;
+    setMonth(nextMonth);
+    clearSelection();
+  };
+  const selectDate = (date) => {
+    setSelectedDate(date);
+    setSelectedSlot('');
+    setPaymentMethod('');
+    setConfirmed(false);
+  };
+
   return (
-    <section className="wrap booking-page">
-      <p className="eyebrow">Booking inquiry / Demo</p>
-      <h2>Your next <em>chapter.</em></h2>
-      <form onSubmit={(event) => {
-        event.preventDefault();
-        const data = new FormData(event.currentTarget);
-        setMessage(`Hello Moondora, my name is ${data.get('name')}. Preferred date: ${data.get('date')}. Tattoo idea: ${data.get('idea')}.`);
+    <section className="booking-page">
+      <header className="booking-heading">
+        <p className="eyebrow">Appointments / Guest checkout</p>
+        <h2>Choose your <em>moment.</em></h2>
+        <p>Choose an open date, then select a session time. No account or tattoo details are needed.</p>
+        <span className="booking-demo-label">Frontend demo / no payment processed</span>
+      </header>
+
+      <section className="booking-calendar-card" aria-label="Choose an appointment date">
+        <div className="booking-calendar-heading">
+          <div>
+            <p className="booking-card-kicker">01 / Select a date</p>
+            <h3>{bookingMonthFormatter.format(month)}</h3>
+          </div>
+          <div className="booking-month-controls">
+            <button type="button" aria-label="Previous month" disabled={monthIndex <= firstMonthIndex} onClick={() => changeMonth(-1)}>‹</button>
+            <button type="button" aria-label="Next month" disabled={monthIndex >= lastMonthIndex} onClick={() => changeMonth(1)}>›</button>
+          </div>
+        </div>
+
+        <div className="booking-weekdays" aria-hidden="true">
+          {bookingWeekdays.map((day) => <span key={day}>{day}</span>)}
+        </div>
+        <div className="booking-weeks">
+          {calendarWeeks.map((week, weekIndex) => {
+            const expanded = week.some((date) => date && selectedDate && bookingDateKey(selectedDate) === bookingDateKey(date));
+            return (
+              <div className={`booking-week${expanded ? ' has-expanded' : ''}`} key={`week-${weekIndex}`}>
+                {week.map((date, dayIndex) => {
+                  if (!date) return <span className="booking-date-cell booking-date-cell-empty" key={`empty-${weekIndex}-${dayIndex}`} aria-hidden="true" />;
+                  const dateKey = bookingDateKey(date);
+                  const selected = selectedDate && bookingDateKey(selectedDate) === dateKey;
+                  const isToday = bookingDateKey(today) === dateKey;
+                  const unavailable = date < today || date > maximumDate;
+                  const bookedForDate = bookedSlots.get(dateKey) || [];
+                  return (
+                    <div className={`booking-date-cell${selected ? ' is-expanded' : ''}`} key={dateKey}>
+                      <button
+                        type="button"
+                        className={`booking-day${selected ? ' is-selected' : ''}${isToday ? ' is-today' : ''}`}
+                        disabled={unavailable}
+                        aria-label={bookingDateFormatter.format(date)}
+                        aria-pressed={Boolean(selected)}
+                        aria-current={isToday ? 'date' : undefined}
+                        onClick={() => selectDate(date)}
+                      >
+                        {date.getDate()}
+                      </button>
+                      {selected && (
+                        <div className="booking-day-slots" aria-live="polite">
+                          <p className="booking-card-kicker">Available sessions</p>
+                          <p className="booking-day-date">{bookingDateFormatter.format(date)}</p>
+                          <div className="booking-time-list">
+                            {bookingSlots.map((slot) => {
+                              const booked = bookedForDate.includes(slot);
+                              const timeSelected = selectedSlot === slot;
+                              return (
+                                <button
+                                  type="button"
+                                  key={slot}
+                                  className={`booking-time${timeSelected ? ' is-selected' : ''}${booked ? ' is-booked' : ''}`}
+                                  disabled={booked}
+                                  aria-label={`${slot}, ${booked ? 'booked' : 'available'}`}
+                                  aria-pressed={timeSelected}
+                                  onClick={() => {
+                                    setSelectedSlot(slot);
+                                    setPaymentMethod('');
+                                    setConfirmed(false);
+                                  }}
+                                >
+                                  <span>{slot}</span>
+                                  {booked && <span className="booking-slot-cross" aria-hidden="true">×</span>}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <p className="booking-slot-legend"><span aria-hidden="true">×</span> Unavailable in this demo</p>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="booking-calendar-legend">
+          <span><i className="booking-legend-dot" /> Available</span>
+          <span><i className="booking-legend-muted" /> Past / outside demo window</span>
+        </div>
+      </section>
+
+      <dialog ref={bookingDialog} className="booking-modal" aria-labelledby="booking-modal-title" onClose={() => {
+        setSelectedSlot('');
+        setPaymentMethod('');
+        setConfirmed(false);
       }}>
-        <label>Name<input name="name" required /></label>
-        <label>Preferred date<input name="date" type="date" required /></label>
-        <label>Tattoo idea<textarea name="idea" required /></label>
-        <button className="cta" type="submit"><span>Prepare inquiry</span><i>↗</i></button>
-        {message && <><p>Copy this inquiry and send it to the artist. No appointment has been booked.</p><textarea readOnly value={message} /></>}
-      </form>
+        <form className="booking-checkout" onSubmit={(event) => {
+          event.preventDefault();
+          if (canConfirm) setConfirmed(true);
+        }}>
+          <button className="booking-modal-close" type="button" aria-label="Close booking dialog" onClick={() => bookingDialog.current?.close()}>×</button>
+          <div className="booking-checkout-heading">
+            <p className="booking-card-kicker">03 / Guest checkout</p>
+            <h3 id="booking-modal-title">Your session</h3>
+            {selectedDate && <p>{bookingDateFormatter.format(selectedDate)} <span aria-hidden="true">·</span> {selectedSlot}</p>}
+            <small>No login or registration required.</small>
+          </div>
+
+          <label className="booking-field">
+            Full name
+            <input name="guestName" autoComplete="name" required value={guestName} onChange={(event) => { setGuestName(event.target.value); setConfirmed(false); }} />
+          </label>
+          <label className="booking-field">
+            Email address
+            <input name="guestEmail" type="email" autoComplete="email" required value={guestEmail} onChange={(event) => { setGuestEmail(event.target.value); setConfirmed(false); }} />
+          </label>
+
+          <fieldset className="booking-payment">
+            <legend>Choose payment</legend>
+            <label className={`booking-payment-option${paymentMethod === 'online' ? ' is-selected' : ''}`}>
+              <input type="radio" name="paymentMethod" value="online" checked={paymentMethod === 'online'} onChange={() => { setPaymentMethod('online'); setConfirmed(false); }} />
+              <span><strong>Online Payment</strong><small>Demo option only / no gateway</small></span>
+            </label>
+            <label className={`booking-payment-option${paymentMethod === 'studio' ? ' is-selected' : ''}`}>
+              <input type="radio" name="paymentMethod" value="studio" checked={paymentMethod === 'studio'} onChange={() => { setPaymentMethod('studio'); setConfirmed(false); }} />
+              <span><strong>Cash at Studio</strong><small>Pay in person at your session</small></span>
+            </label>
+          </fieldset>
+
+          {confirmed && (
+            <p className="booking-confirmation" role="status">
+              Demo confirmation only. No payment was taken and no real appointment was created.
+            </p>
+          )}
+          <p className="booking-demo-note">Frontend demo only. No payment will be processed.</p>
+          <button className="cta booking-confirm-button" type="submit" disabled={!canConfirm}>
+            <span>Confirm Booking</span><i aria-hidden="true">↗</i>
+          </button>
+        </form>
+      </dialog>
     </section>
   );
 }
@@ -394,13 +644,54 @@ function Header({ page }) {
 function Footer() {
   const backTop = (event) => { event.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   return (
-    <footer>
-      <div className="footer-brand"><a className="footer-wordmark" href="#home">M<span className="moon-mark">◐</span><span className="moon-mark">◐</span>NDORA</a><p>Stories in skin. Personal symbols, drawn with intention.</p></div>
-      <nav aria-label="Footer navigation">
-        <a href="#home">Home</a><a href="#gallery">Gallery</a><a href="#about">About</a><a href="#contact">Contact</a><a href="#aftercare">Aftercare</a>
-      </nav>
-      <div className="footer-contact"><p className="eyebrow">Studio inquiries</p><MagneticLink href="#booking" className="cta"><span>Make an inquiry</span><i>↗</i></MagneticLink></div>
-      <div className="footer-bottom"><small>© {new Date().getFullYear()} Moondora Tattoos</small><a href="#home" onClick={backTop}>Back to top ↑</a></div>
+    <footer className="site-footer">
+      <div className="footer-grid">
+        <div className="footer-brand">
+          <a className="footer-wordmark" href="#home" aria-label="Moondora Tattoos home">M<span className="moon-mark">◐</span><span className="moon-mark">◐</span>NDORA</a>
+          <p className="footer-intro">Stories in skin. Personal symbols, drawn with intention.</p>
+          <p className="footer-origin">Independent artistry <span aria-hidden="true">/</span> India</p>
+        </div>
+
+        <div className="footer-column">
+          <p className="footer-heading">Explore</p>
+          <nav className="footer-nav" aria-label="Footer navigation">
+            <a href="#home">Home</a>
+            <a href="#gallery">Gallery</a>
+            <a href="#about">About</a>
+            <a href="#contact">Contact</a>
+            <a href="#aftercare">Aftercare</a>
+          </nav>
+        </div>
+
+        <div className="footer-column footer-connect">
+          <p className="footer-heading">Connect</p>
+          <a className="footer-link" href="https://www.instagram.com/indra_jit_moondora_tattoos/" target="_blank" rel="noopener noreferrer">
+            <span>Instagram</span><i aria-hidden="true">↗</i>
+          </a>
+          <a className="footer-link" href="#contact">
+            <span>Contact the studio</span><i aria-hidden="true">↗</i>
+          </a>
+          <p className="footer-note">For appointments and project inquiries.</p>
+        </div>
+
+        <div className="footer-booking">
+          <p className="footer-heading">Begin with an idea</p>
+          <p>Bring your story to the studio.</p>
+          <MagneticLink href="#booking" className="cta"><span>Start a booking inquiry</span><i aria-hidden="true">↗</i></MagneticLink>
+        </div>
+      </div>
+
+      <div className="footer-bottom">
+        <small>© {new Date().getFullYear()} Moondora Tattoos</small>
+        <a href="#home" onClick={backTop}><span>Back to top</span><i aria-hidden="true">↑</i></a>
+      </div>
+
+      <svg className="footer-emblem" viewBox="0 0 220 220" aria-hidden="true">
+        <circle cx="110" cy="110" r="88" />
+        <circle cx="110" cy="110" r="63" />
+        <circle cx="110" cy="110" r="8" />
+        <path d="M110 22v176M22 110h176M48 48l124 124M172 48 48 172M110 38l22 72-22 72-22-72 22-72Z" />
+      </svg>
     </footer>
   );
 }
