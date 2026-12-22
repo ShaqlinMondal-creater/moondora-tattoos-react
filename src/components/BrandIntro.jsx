@@ -67,12 +67,14 @@ export default function BrandIntro({ active, navbarLogoRef }) {
     const previousVisibility = navbarLogo?.style.visibility ?? '';
     let timeline;
     let failsafe;
+    let startFrame;
     let finished = false;
 
     const finish = () => {
       if (finished) return;
       finished = true;
       window.clearTimeout(failsafe);
+      if (startFrame !== undefined) window.cancelAnimationFrame(startFrame);
       if (overlay) {
         overlay.style.opacity = '0';
         overlay.style.visibility = 'hidden';
@@ -80,7 +82,7 @@ export default function BrandIntro({ active, navbarLogoRef }) {
       if (navbarLogo) navbarLogo.style.visibility = previousVisibility;
     };
 
-    failsafe = window.setTimeout(finish, 2400);
+    failsafe = window.setTimeout(finish, 3200);
 
     if (!overlay || !backdrop || !lockup || !navbarLogo || !lockup.offsetWidth) {
       finish();
@@ -116,20 +118,20 @@ export default function BrandIntro({ active, navbarLogoRef }) {
     gsap.set([firstBlinkRef.current, secondBlinkRef.current], { yPercent: 0 });
 
     try {
-      timeline = gsap.timeline({ onComplete: finish });
+      timeline = gsap.timeline({ paused: true, onComplete: finish });
       timeline
         .to([leadingRef.current, trailingRef.current], {
           y: 0,
           autoAlpha: 1,
-          duration: .25,
+          duration: .3,
           ease: 'power2.out'
         }, 0)
         .to(subtitleRef.current, {
           y: 0,
           autoAlpha: 1,
-          duration: .22,
+          duration: .3,
           ease: 'power2.out'
-        }, .03)
+        }, 0)
         .fromTo(firstMoonRef.current, {
           y: -116,
           autoAlpha: 0
@@ -138,7 +140,7 @@ export default function BrandIntro({ active, navbarLogoRef }) {
           autoAlpha: 1,
           duration: .5,
           ease: 'power3.out'
-        }, .25)
+        }, .3)
         .fromTo(secondMoonRef.current, {
           y: 116,
           autoAlpha: 0
@@ -147,37 +149,51 @@ export default function BrandIntro({ active, navbarLogoRef }) {
           autoAlpha: 1,
           duration: .5,
           ease: 'power3.out'
-        }, .25)
+        }, .3)
         .to([firstBlinkRef.current, secondBlinkRef.current], {
-          yPercent: -70,
-          duration: .1,
+          yPercent: -100,
+          duration: .14,
           ease: 'power2.in'
-        }, .75)
+        }, .8)
+        .to([firstBlinkRef.current, secondBlinkRef.current], {
+          yPercent: -100,
+          duration: .09,
+          ease: 'none'
+        }, .94)
         .to([firstBlinkRef.current, secondBlinkRef.current], {
           yPercent: 0,
-          duration: .15,
+          duration: .14,
           ease: 'power2.out'
-        }, .85)
+        }, 1.03)
         .to([firstBlinkRef.current, secondBlinkRef.current], {
-          yPercent: -70,
-          duration: .1,
+          yPercent: -100,
+          duration: .14,
           ease: 'power2.in'
-        }, 1.1)
+        }, 1.23)
+        .to([firstBlinkRef.current, secondBlinkRef.current], {
+          yPercent: -100,
+          duration: .09,
+          ease: 'none'
+        }, 1.37)
         .to([firstBlinkRef.current, secondBlinkRef.current], {
           yPercent: 0,
-          duration: .15,
+          duration: .14,
           ease: 'power2.out'
-        }, 1.2)
+        }, 1.46)
         .to(backdrop, {
           autoAlpha: 0,
-          duration: .85,
+          duration: .65,
           ease: 'power1.out'
-        }, 1.35)
+        }, 1.8)
         .to(lockup, {
           ...destination(),
-          duration: .85,
+          duration: .65,
           ease: 'power3.inOut'
-        }, 1.35);
+        }, 1.8);
+      startFrame = window.requestAnimationFrame(() => {
+        startFrame = undefined;
+        timeline.play(0);
+      });
     } catch (error) {
       console.error('Brand intro animation failed:', error);
       timeline?.kill();
@@ -186,6 +202,7 @@ export default function BrandIntro({ active, navbarLogoRef }) {
 
     return () => {
       window.clearTimeout(failsafe);
+      if (startFrame !== undefined) window.cancelAnimationFrame(startFrame);
       timeline?.kill();
       if (!finished) finish();
     };
