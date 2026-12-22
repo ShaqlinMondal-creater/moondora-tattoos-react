@@ -109,6 +109,36 @@ dialog img{width:100%;max-height:72vh;object-fit:contain;margin:auto}
 dialog p{text-align:center;margin:10px 0 0;font-size:14px}
 .dialog-close{position:absolute;z-index:2;right:10px;top:6px;width:38px;height:38px;border:0;background:rgba(19,17,13,.7);color:var(--cream);font-size:24px}
 
+.gallery-page{width:min(1280px,86%);padding-top:clamp(124px,15vh,160px);padding-bottom:84px}
+.gallery-page>.eyebrow{margin-bottom:13px}
+.gallery-page>h2{margin:0 0 26px;font-size:clamp(58px,8vw,104px)}
+.gallery-page .filters{gap:8px;margin-bottom:26px}
+.gallery-page .gallery{columns:3 280px;column-gap:22px;margin:0 0 42px}
+.gallery-page .work{margin-bottom:22px;border:1px solid rgba(225,165,78,.12);background:#201a12}
+.gallery-page .work:nth-child(3n+2){margin-top:22px}
+.artwork-page{width:min(1360px,88%);min-height:100svh;margin:0 auto;padding:clamp(96px,11vh,116px) 0 42px}
+.artwork-back{display:inline-flex;align-items:center;gap:8px;color:#d4c5a5;font-family:Arial,sans-serif;font-size:9px;letter-spacing:.12em;text-transform:uppercase;transition:color .25s}
+.artwork-back span{color:var(--gold);font-size:15px}
+.artwork-back:hover{color:var(--gold)}
+.artwork-layout{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1.25fr);align-items:start;gap:clamp(16px,2vw,28px);margin-top:18px}
+.artwork-main{display:grid;min-width:0;justify-items:center}
+.artwork-image-frame{position:relative;width:min(100%,560px);margin:0 auto;background:transparent}
+.artwork-main-image{display:block;width:100%;height:auto;object-fit:contain}
+.artwork-related{min-width:0}
+.artwork-related-list{display:grid;max-height:min(70svh,540px);grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;overflow-y:auto;overscroll-behavior:contain;padding:1px 1px 5px;scrollbar-width:none;-ms-overflow-style:none}
+.artwork-related-list:focus-visible{outline:1px solid rgba(225,165,78,.55);outline-offset:3px}
+.artwork-related-card{position:relative;display:block;width:100%;overflow:hidden;aspect-ratio:4/5;border:0;padding:0;background:#201a12;color:var(--cream);text-align:left}
+.artwork-related-card img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .45s ease}
+.artwork-related-card::after{position:absolute;inset:32% 0 0;background:linear-gradient(transparent,rgba(19,17,13,.82));content:"";opacity:0;transition:opacity .28s}
+.artwork-related-card:hover img,.artwork-related-card:focus-visible img{transform:scale(1.025)}
+.artwork-related-card:hover::after,.artwork-related-card:focus-visible::after{opacity:1}
+.artwork-related-overlay{position:absolute;z-index:1;right:9px;bottom:9px;left:9px;display:grid;gap:3px;opacity:0;transform:translateY(4px);transition:opacity .25s,transform .25s}
+.artwork-related-card:hover .artwork-related-overlay,.artwork-related-card:focus-visible .artwork-related-overlay{opacity:1;transform:translateY(0)}
+.artwork-related-overlay strong{font-size:13px;font-weight:400}
+.artwork-related-overlay small{color:#dec89f;font-family:Arial,sans-serif;font-size:8px;letter-spacing:.12em;text-transform:uppercase}
+.artwork-related-card:focus-visible{outline:1px solid var(--gold);outline-offset:2px}
+.artwork-related-list::-webkit-scrollbar{display:none}
+.artwork-flight-image{position:fixed;z-index:60;pointer-events:none;object-fit:contain;will-change:top,left,width,height}
 .studio{max-width:none;width:100%;background:#201a10;padding-inline:max(7%,calc((100% - 1280px)/2))}
 .studio>div:last-child{max-width:520px}
 .studio .imageframe{height:min(680px,70vh);overflow:hidden}
@@ -251,6 +281,10 @@ dialog p{text-align:center;margin:10px 0 0;font-size:14px}
   .process-step{text-align:left;border-top:1px solid rgba(225,165,78,.25);padding-top:22px}
   .process-icon{width:82px;height:82px;margin:0 0 20px}
   .process-step p{margin:0}
+  .gallery-page{width:88%;padding-top:clamp(120px,14vh,150px)}
+  .artwork-page{width:88%}
+  .artwork-layout{grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:16px}
+  .artwork-related-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .booking-calendar-card{padding:14px}
   .booking-week.has-expanded{padding-bottom:90px}
   .booking-date-cell{min-height:64px;padding:6px 2px 5px}
@@ -316,6 +350,15 @@ dialog p{text-align:center;margin:10px 0 0;font-size:14px}
   .aftercare-image{background:linear-gradient(0deg,rgba(229,212,174,.96) 10%,rgba(229,212,174,.45) 75%,rgba(19,17,13,.18)),url('/assets/11.webp') center 46%/cover}
   .aftercare-copy{width:88%;margin:0 6%}
   .closing{min-height:520px}
+  .gallery-page{width:88%;padding-top:120px;padding-bottom:60px}
+  .gallery-page>h2{font-size:clamp(44px,12vw,64px)}
+  .gallery-page .gallery{columns:2 140px;column-gap:10px}
+  .gallery-page .work{margin-bottom:10px}
+  .gallery-page .work:nth-child(3n+2){margin-top:0}
+  .artwork-page{width:88%;padding:100px 0 42px}
+  .artwork-layout{grid-template-columns:minmax(0,1fr);gap:24px;margin-top:18px}
+  .artwork-image-frame{width:100%}
+  .artwork-related-list{max-height:420px;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .booking-page{min-height:100svh;padding:104px 6% 34px}
   .booking-heading{margin-bottom:13px}
   .booking-heading h2{font-size:clamp(39px,11vw,52px)}

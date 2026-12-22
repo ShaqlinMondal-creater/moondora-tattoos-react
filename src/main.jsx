@@ -13,6 +13,16 @@ const works = ['Anubis', 'Butterfly', 'Koi', 'Eagle', 'Botanical', 'Mandala', 'M
   category: ['Mythology', 'Colour', 'Japanese', 'Blackwork', 'Floral', 'Geometric', 'Mythology', 'Blackwork', 'Fine line', 'Mythology', 'Japanese', 'Fine line'][id]
 }));
 const photo = (id) => `${import.meta.env.BASE_URL}assets/${id}.webp`;
+let pendingArtworkTransition = null;
+
+function navigateToArtwork(event, work) {
+  const image = event.currentTarget.querySelector('img');
+  if (image) {
+    const { left, top, width, height } = image.getBoundingClientRect();
+    if (width && height) pendingArtworkTransition = { id: work.id, rect: { left, top, width, height } };
+  }
+  window.location.hash = `artwork/${work.id}`;
+}
 
 function Reveal({ children, className = '' }) {
   return <section className={`story-scene ${className}`}>{children}</section>;
@@ -134,33 +144,155 @@ function Sketch() {
   );
 }
 
-function Gallery({ featured = false }) {
+function Gallery({ featured = false, onSelect = () => {} }) {
   const [filter, setFilter] = useState('All');
   const [selected, setSelected] = useState(null);
   const [visible, setVisible] = useState(featured ? 8 : works.length);
   const dialog = useRef(null);
+  const galleryRef = useRef(null);
+
   useEffect(() => {
-    if (selected !== null && dialog.current && !dialog.current.open) dialog.current.showModal();
-  }, [selected]);
+    if (featured && selected !== null && dialog.current && !dialog.current.open) dialog.current.showModal();
+  }, [featured, selected]);
+
   const filtered = works.filter((work) => filter === 'All' || work.category === filter);
   const shown = filtered.slice(0, visible);
+
+  useLayoutEffect(() => {
+    if (featured || window.matchMedia('(prefers-reduced-motion: reduce)').matches || !galleryRef.current) return undefined;
+    const ctx = gsap.context(() => {
+      gsap.utils.toArray('.work', galleryRef.current).forEach((card) => {
+        gsap.fromTo(card, { autoAlpha: 0, y: 22 }, {
+          autoAlpha: 1,
+          y: 0,
+          duration: .65,
+          ease: 'power2.out',
+          scrollTrigger: { trigger: card, start: 'top 92%', once: true }
+        });
+      });
+    }, galleryRef);
+    return () => ctx.revert();
+  }, [featured, filter, visible]);
+
   return (
     <>
       {!featured && <div className="filters" aria-label="Filter gallery">{['All', ...new Set(works.map((work) => work.category))].map((category) => <button key={category} aria-pressed={category === filter} onClick={() => { setFilter(category); setVisible(works.length); }}>{category}</button>)}</div>}
-      <div className="gallery">
+      <div className="gallery" ref={galleryRef}>
         {shown.map((work) => (
-          <button className="work" key={work.id} onClick={() => setSelected(work)} aria-label={`View ${work.name}`}>
+          <button className="work" key={work.id} onClick={(event) => featured ? setSelected(work) : onSelect(event, work)} aria-label={`View ${work.name}`}>
             <span className="work-image"><img loading="lazy" decoding="async" src={photo(work.id)} alt={`${work.name} tattoo artwork`} /></span>
             <span className="work-meta"><small>{work.category}</small><strong>{work.name}</strong><i>View ↗</i></span>
           </button>
         ))}
       </div>
       {visible < filtered.length && <button className="cta outline-button" type="button" onClick={() => setVisible((value) => value + 4)}>Show more <span>↓</span></button>}
-      <dialog ref={dialog} onClose={() => setSelected(null)}>
-        <button className="dialog-close" type="button" onClick={() => dialog.current.close()} aria-label="Close">×</button>
-        {selected && <><img src={photo(selected.id)} alt={selected.name} /><p>{selected.name} — {selected.category}</p></>}
-      </dialog>
+      {featured && (
+        <dialog ref={dialog} onClose={() => setSelected(null)}>
+          <button className="dialog-close" type="button" onClick={() => dialog.current.close()} aria-label="Close">×</button>
+          {selected && <><img src={photo(selected.id)} alt={selected.name} /><p>{selected.name} — {selected.category}</p></>}
+        </dialog>
+      )}
     </>
+  );
+}
+
+function GalleryPage() {
+  return (
+    <section className="wrap archive gallery-page">
+      <p className="eyebrow">Portfolio / 01—12</p>
+      <h2>Selected <em>works.</em></h2>
+      <Gallery onSelect={navigateToArtwork} />
+    </section>
+  );
+}
+
+function ArtworkPage({ work }) {
+  const frameRef = useRef(null);
+  const imageRef = useRef(null);
+  const relatedWorks = works
+    .filter((item) => item.id !== work.id)
+    .sort((a, b) => Number(b.category === work.category) - Number(a.category === work.category));
+
+  useLayoutEffect(() => {
+    const transition = pendingArtworkTransition && pendingArtworkTransition.id === work.id
+      ? pendingArtworkTransition
+      : null;
+    if (transition) {
+      pendingArtworkTransition = null;
+      if (window.scrollY) {
+        const root = document.documentElement;
+        const previousBehavior = root.style.scrollBehavior;
+        root.style.scrollBehavior = 'auto';
+        window.scrollTo(0, 0);
+        root.style.scrollBehavior = previousBehavior;
+      }
+    }
+
+    let flightImage;
+    let flightTween;
+    let imageTween;
+    const image = imageRef.current;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (transition && image && frameRef.current && !reducedMotion) {
+      const target = frameRef.current.getBoundingClientRect();
+      flightImage = document.createElement('img');
+      flightImage.className = 'artwork-flight-image';
+      flightImage.src = photo(work.id);
+      flightImage.alt = '';
+      flightImage.setAttribute('aria-hidden', 'true');
+      Object.assign(flightImage.style, {
+        left: `${transition.rect.left}px`,
+        top: `${transition.rect.top}px`,
+        width: `${transition.rect.width}px`,
+        height: `${transition.rect.height}px`
+      });
+      document.body.appendChild(flightImage);
+      gsap.set(image, { autoAlpha: 0 });
+      imageTween = gsap.to(image, { autoAlpha: 1, duration: .36, delay: .56, ease: 'power1.out' });
+      flightTween = gsap.to(flightImage, {
+        left: target.left,
+        top: target.top,
+        width: target.width,
+        height: target.height,
+        duration: .92,
+        ease: 'power3.inOut',
+        onComplete: () => flightImage?.remove()
+      });
+    }
+
+    return () => {
+      flightTween?.kill();
+      imageTween?.kill();
+      flightImage?.remove();
+    };
+  }, [work.id]);
+
+  return (
+    <section className="artwork-page" aria-label={`${work.name} artwork`}>
+      <a className="artwork-back" href="#gallery"><span aria-hidden="true">←</span> Back to Gallery</a>
+      <div className="artwork-layout">
+        <article className="artwork-main">
+          <div className="artwork-image-frame" ref={frameRef}>
+            <img ref={imageRef} className="artwork-main-image" src={photo(work.id)} alt={`${work.name} tattoo artwork`} />
+          </div>
+        </article>
+
+        <aside className="artwork-related" aria-label="Related tattoo artwork">
+          <div className="artwork-related-list" role="region" aria-label="Related artwork images" tabIndex={0}>
+            {relatedWorks.map((item) => (
+              <button className="artwork-related-card" key={item.id} type="button" onClick={(event) => navigateToArtwork(event, item)} aria-label={`View ${item.name}`}>
+                <img loading="lazy" decoding="async" src={photo(item.id)} alt="" />
+                <span className="artwork-related-overlay" aria-hidden="true">
+                  <strong>{item.name}</strong>
+                  <small>{item.category}</small>
+                </span>
+              </button>
+            ))}
+          </div>
+        </aside>
+      </div>
+    </section>
   );
 }
 
@@ -727,17 +859,20 @@ function App() {
   }, []);
 
   const dedicated = {
-    gallery: <section className="wrap archive"><p className="eyebrow">The portfolio</p><h2>The <em>archive.</em></h2><Gallery /></section>,
+    gallery: <GalleryPage />,
     about: <section className="wrap split dedicated-about"><img src={photo(13)} alt="Artist portrait" /><div><p className="eyebrow">About</p><h2>Behind <em>the ink.</em></h2><p>Moondora Tattoos — independent artistry and personal expression.</p><Book /></div></section>,
     contact: <section className="wrap dedicated-contact"><p className="eyebrow">Contact</p><h2>Let's <em>talk.</em></h2><p>Prepare an inquiry for the artist.</p><Book /></section>,
     booking: <Booking />,
     aftercare: <section className="wrap aftercare-page"><p className="eyebrow">Aftercare</p><h2>Care for your <em>art.</em></h2><p>Follow your artist’s dressing and healing instructions. Avoid picking or soaking healing skin. Seek medical advice for worsening redness, pain or fever.</p></section>
   };
+  const activeArtwork = page.startsWith('artwork/')
+    ? works.find((work) => work.id === Number(page.slice('artwork/'.length)))
+    : null;
 
   return (
     <>
-      <Header page={page} />
-      <main key={page}>{dedicated[page] || <Home />}</main>
+      <Header page={activeArtwork ? 'gallery' : page} />
+      <main key={page}>{activeArtwork ? <ArtworkPage work={activeArtwork} /> : dedicated[page] || <Home />}</main>
       <Footer />
     </>
   );
