@@ -1,0 +1,199 @@
+import React, { useLayoutEffect, useRef, useState } from 'react';
+import gsap from 'gsap';
+
+let introClaimed = false;
+
+export function BrandLockup({
+  animated = false,
+  leadingRef,
+  firstMoonRef,
+  secondMoonRef,
+  trailingRef,
+  subtitleRef
+}) {
+  const partClass = animated ? 'brand-intro-part' : '';
+  const moonClass = animated ? 'moon-mark brand-intro-part' : 'moon-mark';
+
+  return (
+    <>
+      <span className={`wordmark${animated ? ' brand-intro-wordmark' : ''}`}>
+        <span ref={leadingRef} className={partClass}>M</span>
+        <span ref={firstMoonRef} className={moonClass}>◐</span>
+        <span ref={secondMoonRef} className={moonClass}>◐</span>
+        <span ref={trailingRef} className={partClass}>NDORA</span>
+      </span>
+      <small ref={subtitleRef}>TATTOOS / INDIA</small>
+    </>
+  );
+}
+
+export default function BrandIntro({ active, navbarLogoRef }) {
+  const [shouldRender] = useState(() => {
+    if (!active || introClaimed) return false;
+    introClaimed = true;
+    return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  });
+  const overlayRef = useRef(null);
+  const backdropRef = useRef(null);
+  const lockupRef = useRef(null);
+  const leadingRef = useRef(null);
+  const firstMoonRef = useRef(null);
+  const secondMoonRef = useRef(null);
+  const trailingRef = useRef(null);
+  const subtitleRef = useRef(null);
+
+  useLayoutEffect(() => {
+    if (!shouldRender) return undefined;
+
+    const overlay = overlayRef.current;
+    const backdrop = backdropRef.current;
+    const lockup = lockupRef.current;
+    const navbarLogo = navbarLogoRef.current;
+    const previousVisibility = navbarLogo?.style.visibility ?? '';
+    let timeline;
+    let failsafe;
+    let finished = false;
+
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      window.clearTimeout(failsafe);
+      if (overlay) {
+        overlay.style.opacity = '0';
+        overlay.style.visibility = 'hidden';
+      }
+      if (navbarLogo) navbarLogo.style.visibility = previousVisibility;
+    };
+
+    failsafe = window.setTimeout(finish, 2400);
+
+    if (!overlay || !backdrop || !lockup || !navbarLogo || !lockup.offsetWidth) {
+      finish();
+      return () => window.clearTimeout(failsafe);
+    }
+
+    const logoWidth = lockup.offsetWidth;
+    const initialScale = Math.min(2.6, (window.innerWidth * .82) / logoWidth);
+    const moons = [firstMoonRef.current, secondMoonRef.current];
+    const destination = () => {
+      const logoRect = navbarLogo.getBoundingClientRect();
+      const overlayRect = overlay.getBoundingClientRect();
+      return {
+        x: logoRect.left + logoRect.width / 2 - (overlayRect.left + overlayRect.width / 2),
+        y: logoRect.top + logoRect.height / 2 - (overlayRect.top + overlayRect.height / 2),
+        scale: logoRect.width / logoWidth
+      };
+    };
+
+    gsap.set(navbarLogo, { visibility: 'hidden' });
+    gsap.set(overlay, { autoAlpha: 1 });
+    gsap.set(backdrop, { autoAlpha: 1 });
+    gsap.set(lockup, {
+      x: 0,
+      y: 0,
+      scale: initialScale,
+      transformOrigin: '50% 50%',
+      force3D: true
+    });
+    gsap.set([leadingRef.current, trailingRef.current], { y: 8, autoAlpha: 0 });
+    gsap.set(subtitleRef.current, { y: 6, autoAlpha: 0 });
+    gsap.set(moons, { y: 0, rotate: 0, autoAlpha: 0, transformOrigin: '50% 50%' });
+
+    try {
+      timeline = gsap.timeline({ onComplete: finish });
+      timeline
+        .to([leadingRef.current, trailingRef.current], {
+          y: 0,
+          autoAlpha: 1,
+          duration: .25,
+          ease: 'power2.out'
+        }, 0)
+        .to(subtitleRef.current, {
+          y: 0,
+          autoAlpha: 1,
+          duration: .22,
+          ease: 'power2.out'
+        }, .03)
+        .fromTo(firstMoonRef.current, {
+          y: -116,
+          rotate: 90,
+          autoAlpha: 0
+        }, {
+          y: 0,
+          rotate: 0,
+          autoAlpha: 1,
+          duration: .5,
+          ease: 'power3.out'
+        }, .25)
+        .fromTo(secondMoonRef.current, {
+          y: 116,
+          rotate: -90,
+          autoAlpha: 0
+        }, {
+          y: 0,
+          rotate: 0,
+          autoAlpha: 1,
+          duration: .5,
+          ease: 'power3.out'
+        }, .25)
+        .to(moons, {
+          rotate: 78,
+          duration: .1,
+          ease: 'power2.in'
+        }, .75)
+        .to(moons, {
+          rotate: 0,
+          duration: .15,
+          ease: 'power2.out'
+        }, .85)
+        .to(moons, {
+          rotate: 78,
+          duration: .1,
+          ease: 'power2.in'
+        }, 1.1)
+        .to(moons, {
+          rotate: 0,
+          duration: .15,
+          ease: 'power2.out'
+        }, 1.2)
+        .to(backdrop, {
+          autoAlpha: 0,
+          duration: .85,
+          ease: 'power1.out'
+        }, 1.35)
+        .to(lockup, {
+          ...destination(),
+          duration: .85,
+          ease: 'power3.inOut'
+        }, 1.35);
+    } catch (error) {
+      console.error('Brand intro animation failed:', error);
+      timeline?.kill();
+      finish();
+    }
+
+    return () => {
+      window.clearTimeout(failsafe);
+      timeline?.kill();
+      if (!finished) finish();
+    };
+  }, [shouldRender, navbarLogoRef]);
+
+  if (!shouldRender) return null;
+
+  return (
+    <div ref={overlayRef} className="brand-intro-overlay" aria-hidden="true">
+      <div ref={backdropRef} className="brand-intro-backdrop" />
+      <div ref={lockupRef} className="logo brand-intro-lockup">
+        <BrandLockup
+          animated
+          leadingRef={leadingRef}
+          firstMoonRef={firstMoonRef}
+          secondMoonRef={secondMoonRef}
+          trailingRef={trailingRef}
+          subtitleRef={subtitleRef}
+        />
+      </div>
+    </div>
+  );
+}

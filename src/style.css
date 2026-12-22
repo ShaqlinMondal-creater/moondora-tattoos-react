@@ -26,6 +26,12 @@ h2 em{color:var(--gold);font-weight:400}
 .wordmark{white-space:nowrap}
 .moon-mark{color:var(--gold);letter-spacing:.08em}
 .logo small{display:block;margin-top:7px;font-family:Arial,sans-serif;font-size:7px;letter-spacing:.38em;color:#bca16e}
+.brand-intro-overlay{position:fixed;z-index:100;inset:0;display:grid;place-items:center;overflow:hidden;pointer-events:none}
+.brand-intro-backdrop{position:absolute;inset:0;background:var(--ink);will-change:opacity}
+.brand-intro-lockup{position:relative;z-index:1;display:inline-block;width:max-content;white-space:nowrap;transform-origin:50% 50%;will-change:transform}
+.brand-intro-wordmark{display:block}
+.brand-intro-part{display:inline-block;will-change:transform,opacity}
+.brand-intro-lockup small{will-change:transform,opacity}
 .site-header nav{display:flex;align-items:center;gap:28px}
 .site-header nav>a{position:relative;font-family:Arial,sans-serif;font-size:11px;text-transform:uppercase;letter-spacing:.18em;padding:28px 0}
 .site-header nav>a:not(.nav-booking)::after{content:"";position:absolute;left:0;right:100%;bottom:19px;height:1px;background:var(--gold);transition:right .35s}

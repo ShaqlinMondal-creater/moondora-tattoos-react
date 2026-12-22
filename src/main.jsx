@@ -2,11 +2,13 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { createRoot } from 'react-dom/client';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import BrandIntro, { BrandLockup } from './components/BrandIntro.jsx';
 import SymbolicAtmosphere from './components/SymbolicAtmosphere.jsx';
 import './style.css';
 
 gsap.registerPlugin(ScrollTrigger);
 
+let brandIntroAttempted = false;
 const works = ['Anubis', 'Butterfly', 'Koi', 'Eagle', 'Botanical', 'Mandala', 'Mahadev', 'Rose', 'Fine line', 'Ganesha', 'Warrior', 'Lettering'].map((name, id) => ({
   name,
   id,
@@ -336,7 +338,7 @@ function Process() {
   );
 }
 
-function Home() {
+function Home({ brandIntroActive, navbarLogoRef }) {
   const story = useRef(null);
   useLayoutEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
@@ -345,12 +347,18 @@ function Home() {
         .fromTo('.hero-atmosphere', { autoAlpha: 0 }, {
           autoAlpha: .84, duration: 1.4, ease: 'power2.out'
         }, 0)
-        .fromTo('.heroCopy .eyebrow', { y: 16, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .65 })
+        .fromTo('.heroCopy .eyebrow', { y: 16, autoAlpha: 0 }, {
+          y: 0, autoAlpha: 1, duration: .55
+        }, 0)
         .fromTo('.hero-title-char', { yPercent: 118, rotateX: -38, autoAlpha: 0 }, {
-          yPercent: 0, rotateX: 0, autoAlpha: 1, duration: 1.05, stagger: .038, ease: 'power4.out'
-        }, '-=.2')
-        .fromTo('.hero-line', { y: 20, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .8 }, '-=.46')
-        .fromTo('.heroCopy .cta', { y: 18, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .75 }, '-=.38');
+          yPercent: 0, rotateX: 0, autoAlpha: 1, duration: .82, stagger: .025, ease: 'power4.out'
+        }, .18)
+        .fromTo('.hero-line', { y: 20, autoAlpha: 0 }, {
+          y: 0, autoAlpha: 1, duration: .55
+        }, 1)
+        .fromTo('.heroCopy .cta', { y: 18, autoAlpha: 0 }, {
+          y: 0, autoAlpha: 1, duration: .5
+        }, 1.14);
 
       gsap.fromTo('.heroimage img', { scale: 1.035, xPercent: -1 }, {
         scale: 1.12, xPercent: 1, duration: 22, ease: 'none'
@@ -463,6 +471,7 @@ function Home() {
         </div>
         <a className="scrollcue" href="#chapter">Scroll to explore <span aria-hidden="true" /></a>
       </section>
+      <BrandIntro active={brandIntroActive} navbarLogoRef={navbarLogoRef} />
       <div className="ticker" aria-label="The art of permanence"><div><span>THE ART OF PERMANENCE — STORIES IN SKIN — ANCIENT SYMBOLS, MODERN EXPRESSION — BEYOND THE ORDINARY — </span><span aria-hidden="true">THE ART OF PERMANENCE — STORIES IN SKIN — ANCIENT SYMBOLS, MODERN EXPRESSION — BEYOND THE ORDINARY — </span></div></div>
 
       <div id="chapter">
@@ -777,7 +786,7 @@ function Booking() {
   );
 }
 
-function Header({ page, galleryPage = false }) {
+function Header({ page, galleryPage = false, logoRef }) {
   const [open, setOpen] = useState(false);
   const [solid, setSolid] = useState(false);
   useEffect(() => {
@@ -790,7 +799,7 @@ function Header({ page, galleryPage = false }) {
   const links = [['home', 'Home'], ['gallery', 'Gallery'], ['about', 'About'], ['contact', 'Contact']];
   return (
     <header className={`site-header${solid ? ' solid' : ''}${page === 'booking' ? ' booking-header' : ''}${galleryPage ? ' gallery-header' : ''}`}>
-      <a className="logo" href="#home" aria-label="Moondora Tattoos home"><span className="wordmark">M<span className="moon-mark">◐</span><span className="moon-mark">◐</span>NDORA</span><small>TATTOOS / INDIA</small></a>
+      <a ref={logoRef} className="logo" href="#home" aria-label="Moondora Tattoos home"><BrandLockup /></a>
       <button className="menu-toggle" type="button" aria-expanded={open} aria-controls="main-navigation" onClick={() => setOpen((value) => !value)}><span/><span/></button>
       <nav id="main-navigation" className={open ? 'open' : ''} aria-label="Main navigation">
         {links.map(([path, label]) => <a key={path} href={`#${path}`} aria-current={page === path ? 'page' : undefined}>{label}</a>)}
@@ -858,6 +867,12 @@ function Footer() {
 function App() {
   const getPage = () => location.hash.slice(1) || 'home';
   const [page, setPage] = useState(getPage);
+  const navbarLogoRef = useRef(null);
+  const [brandIntroActive] = useState(() => {
+    if (brandIntroAttempted) return false;
+    brandIntroAttempted = true;
+    return getPage() === 'home' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  });
   useEffect(() => {
     const change = () => {
       if (getPage() === 'chapter') return;
@@ -881,8 +896,8 @@ function App() {
 
   return (
     <>
-      <Header page={activeArtwork ? 'gallery' : page} galleryPage={!activeArtwork && page === 'gallery'} />
-      <main key={page}>{activeArtwork ? <ArtworkPage work={activeArtwork} /> : dedicated[page] || <Home />}</main>
+      <Header page={activeArtwork ? 'gallery' : page} galleryPage={!activeArtwork && page === 'gallery'} logoRef={navbarLogoRef} />
+      <main key={page}>{activeArtwork ? <ArtworkPage work={activeArtwork} /> : dedicated[page] || <Home brandIntroActive={brandIntroActive} navbarLogoRef={navbarLogoRef} />}</main>
       <Footer />
     </>
   );
