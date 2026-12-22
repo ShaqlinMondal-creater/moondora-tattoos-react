@@ -271,7 +271,7 @@ function Home() {
   return (
     <div ref={story} className="home-story">
       <section className="hero" aria-labelledby="hero-title">
-        <div className="heroimage"><img src={photo(12)} alt="Tattoo artist at work" fetchPriority="high" /></div>
+        <div className="heroimage"><img src={photo(12)} alt="Tattoo artist at work" fetchPriority="high" decoding="async" /></div>
         <div className="heroCopy">
           <p className="eyebrow">Independent tattoo artistry / India</p>
           <h1 id="hero-title" aria-label="Beyond the skin.">
