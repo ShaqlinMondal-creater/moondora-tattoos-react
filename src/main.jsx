@@ -409,8 +409,10 @@ function Booking() {
   const [paymentMethod, setPaymentMethod] = useState('');
   const [guestName, setGuestName] = useState('');
   const [guestEmail, setGuestEmail] = useState('');
+  const [contactNumber, setContactNumber] = useState('');
   const [confirmed, setConfirmed] = useState(false);
   const bookingDialog = useRef(null);
+  const emailInput = useRef(null);
 
   const maximumDate = new Date(today);
   maximumDate.setDate(maximumDate.getDate() + 60);
@@ -442,7 +444,13 @@ function Booking() {
   const monthIndex = month.getFullYear() * 12 + month.getMonth();
   const firstMonthIndex = firstBookableMonth.getFullYear() * 12 + firstBookableMonth.getMonth();
   const lastMonthIndex = lastBookableMonth.getFullYear() * 12 + lastBookableMonth.getMonth();
-  const canConfirm = guestName.trim() && guestEmail.trim() && paymentMethod && !confirmed;
+  const canConfirm = Boolean(
+    guestName.trim()
+    && emailInput.current?.validity.valid
+    && contactNumber.length === 10
+    && paymentMethod
+    && !confirmed
+  );
 
   useEffect(() => {
     const dialog = bookingDialog.current;
@@ -474,16 +482,13 @@ function Booking() {
   return (
     <section className="booking-page">
       <header className="booking-heading">
-        <p className="eyebrow">Appointments / Guest checkout</p>
         <h2>Choose your <em>moment.</em></h2>
-        <p>Choose an open date, then select a session time. No account or tattoo details are needed.</p>
-        <span className="booking-demo-label">Frontend demo / no payment processed</span>
+        <p>Select a date and available time.</p>
       </header>
 
       <section className="booking-calendar-card" aria-label="Choose an appointment date">
         <div className="booking-calendar-heading">
           <div>
-            <p className="booking-card-kicker">01 / Select a date</p>
             <h3>{bookingMonthFormatter.format(month)}</h3>
           </div>
           <div className="booking-month-controls">
@@ -522,7 +527,6 @@ function Booking() {
                       </button>
                       {selected && (
                         <div className="booking-day-slots" aria-live="polite">
-                          <p className="booking-card-kicker">Available sessions</p>
                           <p className="booking-day-date">{bookingDateFormatter.format(date)}</p>
                           <div className="booking-time-list">
                             {bookingSlots.map((slot) => {
@@ -548,7 +552,6 @@ function Booking() {
                               );
                             })}
                           </div>
-                          <p className="booking-slot-legend"><span aria-hidden="true">×</span> Unavailable in this demo</p>
                         </div>
                       )}
                     </div>
@@ -559,10 +562,6 @@ function Booking() {
           })}
         </div>
 
-        <div className="booking-calendar-legend">
-          <span><i className="booking-legend-dot" /> Available</span>
-          <span><i className="booking-legend-muted" /> Past / outside demo window</span>
-        </div>
       </section>
 
       <dialog ref={bookingDialog} className="booking-modal" aria-labelledby="booking-modal-title" onClose={() => {
@@ -576,10 +575,8 @@ function Booking() {
         }}>
           <button className="booking-modal-close" type="button" aria-label="Close booking dialog" onClick={() => bookingDialog.current?.close()}>×</button>
           <div className="booking-checkout-heading">
-            <p className="booking-card-kicker">03 / Guest checkout</p>
             <h3 id="booking-modal-title">Your session</h3>
             {selectedDate && <p>{bookingDateFormatter.format(selectedDate)} <span aria-hidden="true">·</span> {selectedSlot}</p>}
-            <small>No login or registration required.</small>
           </div>
 
           <label className="booking-field">
@@ -588,18 +585,38 @@ function Booking() {
           </label>
           <label className="booking-field">
             Email address
-            <input name="guestEmail" type="email" autoComplete="email" required value={guestEmail} onChange={(event) => { setGuestEmail(event.target.value); setConfirmed(false); }} />
+            <input ref={emailInput} name="guestEmail" type="email" autoComplete="email" required value={guestEmail} onChange={(event) => { setGuestEmail(event.target.value); setConfirmed(false); }} />
+          </label>
+          <label className="booking-field booking-contact-field">
+            Contact number
+            <span className="booking-phone-input">
+              <span className="booking-phone-code">+91</span>
+              <input
+                name="contactNumber"
+                type="tel"
+                inputMode="numeric"
+                autoComplete="tel-national"
+                pattern="[0-9]{10}"
+                maxLength={10}
+                required
+                value={contactNumber}
+                onChange={(event) => {
+                  setContactNumber(event.target.value.replace(/\D/g, '').slice(0, 10));
+                  setConfirmed(false);
+                }}
+              />
+            </span>
           </label>
 
           <fieldset className="booking-payment">
             <legend>Choose payment</legend>
             <label className={`booking-payment-option${paymentMethod === 'online' ? ' is-selected' : ''}`}>
               <input type="radio" name="paymentMethod" value="online" checked={paymentMethod === 'online'} onChange={() => { setPaymentMethod('online'); setConfirmed(false); }} />
-              <span><strong>Online Payment</strong><small>Demo option only / no gateway</small></span>
+              <span><strong>Online Payment</strong></span>
             </label>
             <label className={`booking-payment-option${paymentMethod === 'studio' ? ' is-selected' : ''}`}>
               <input type="radio" name="paymentMethod" value="studio" checked={paymentMethod === 'studio'} onChange={() => { setPaymentMethod('studio'); setConfirmed(false); }} />
-              <span><strong>Cash at Studio</strong><small>Pay in person at your session</small></span>
+              <span><strong>Cash at Studio</strong></span>
             </label>
           </fieldset>
 
@@ -608,7 +625,7 @@ function Booking() {
               Demo confirmation only. No payment was taken and no real appointment was created.
             </p>
           )}
-          <p className="booking-demo-note">Frontend demo only. No payment will be processed.</p>
+          <p className="booking-demo-note">Demo only · No payment will be processed.</p>
           <button className="cta booking-confirm-button" type="submit" disabled={!canConfirm}>
             <span>Confirm Booking</span><i aria-hidden="true">↗</i>
           </button>
@@ -630,7 +647,7 @@ function Header({ page }) {
   useEffect(() => setOpen(false), [page]);
   const links = [['home', 'Home'], ['gallery', 'Gallery'], ['about', 'About'], ['contact', 'Contact']];
   return (
-    <header className={solid ? 'site-header solid' : 'site-header'}>
+    <header className={`site-header${solid ? ' solid' : ''}${page === 'booking' ? ' booking-header' : ''}`}>
       <a className="logo" href="#home" aria-label="Moondora Tattoos home"><span className="wordmark">M<span className="moon-mark">◐</span><span className="moon-mark">◐</span>NDORA</span><small>TATTOOS / INDIA</small></a>
       <button className="menu-toggle" type="button" aria-expanded={open} aria-controls="main-navigation" onClick={() => setOpen((value) => !value)}><span/><span/></button>
       <nav id="main-navigation" className={open ? 'open' : ''} aria-label="Main navigation">
