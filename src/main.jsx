@@ -207,6 +207,11 @@ function GalleryPage() {
 }
 
 function ArtworkPage({ work }) {
+  const [transitioning, setTransitioning] = useState(() => Boolean(
+    pendingArtworkTransition
+    && pendingArtworkTransition.id === work.id
+    && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  ));
   const frameRef = useRef(null);
   const imageRef = useRef(null);
   const relatedWorks = works
@@ -230,7 +235,6 @@ function ArtworkPage({ work }) {
 
     let flightImage;
     let flightTween;
-    let imageTween;
     const image = imageRef.current;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -248,8 +252,6 @@ function ArtworkPage({ work }) {
         height: `${transition.rect.height}px`
       });
       document.body.appendChild(flightImage);
-      gsap.set(image, { autoAlpha: 0 });
-      imageTween = gsap.to(image, { autoAlpha: 1, duration: .36, delay: .56, ease: 'power1.out' });
       flightTween = gsap.to(flightImage, {
         left: target.left,
         top: target.top,
@@ -257,13 +259,16 @@ function ArtworkPage({ work }) {
         height: target.height,
         duration: .92,
         ease: 'power3.inOut',
-        onComplete: () => flightImage?.remove()
+        onComplete: () => {
+          gsap.set(image, { autoAlpha: 1 });
+          setTransitioning(false);
+          flightImage?.remove();
+        }
       });
     }
 
     return () => {
       flightTween?.kill();
-      imageTween?.kill();
       flightImage?.remove();
     };
   }, [work.id]);
@@ -274,7 +279,12 @@ function ArtworkPage({ work }) {
       <div className="artwork-layout">
         <article className="artwork-main">
           <div className="artwork-image-frame" ref={frameRef}>
-            <img ref={imageRef} className="artwork-main-image" src={photo(work.id)} alt={`${work.name} tattoo artwork`} />
+            <img
+              ref={imageRef}
+              className={`artwork-main-image${transitioning ? ' is-transition-hidden' : ''}`}
+              src={photo(work.id)}
+              alt={`${work.name} tattoo artwork`}
+            />
           </div>
         </article>
 

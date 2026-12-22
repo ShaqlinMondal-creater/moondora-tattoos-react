@@ -124,6 +124,7 @@ dialog p{text-align:center;margin:10px 0 0;font-size:14px}
 .artwork-main{display:grid;min-width:0;justify-items:center}
 .artwork-image-frame{position:relative;width:min(100%,560px);margin:0 auto;background:transparent}
 .artwork-main-image{display:block;width:100%;height:auto;object-fit:contain}
+.artwork-main-image.is-transition-hidden{visibility:hidden}
 .artwork-related{min-width:0}
 .artwork-related-list{display:grid;max-height:min(70svh,540px);grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;overflow-y:auto;overscroll-behavior:contain;padding:1px 1px 5px;scrollbar-width:none;-ms-overflow-style:none}
 .artwork-related-list:focus-visible{outline:1px solid rgba(225,165,78,.55);outline-offset:3px}
