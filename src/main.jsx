@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -14,23 +14,15 @@ const works = ['Anubis', 'Butterfly', 'Koi', 'Eagle', 'Botanical', 'Mandala', 'M
 const photo = (id) => `${import.meta.env.BASE_URL}assets/${id}.webp`;
 
 function Reveal({ children, className = '' }) {
-  const ref = useRef(null);
-  useEffect(() => {
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduced) {
-      ref.current?.classList.add('seen');
-      return;
-    }
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) {
-        ref.current?.classList.add('seen');
-        observer.disconnect();
-      }
-    }, { threshold: 0.12 });
-    if (ref.current) observer.observe(ref.current);
-    return () => observer.disconnect();
-  }, []);
-  return <section ref={ref} className={`reveal ${className}`}>{children}</section>;
+  return <section className={`story-scene ${className}`}>{children}</section>;
+}
+
+function CharacterReveal({ text }) {
+  return text.split('').map((character, index) => (
+    <span className="hero-title-char" aria-hidden="true" key={`${character}-${index}`}>
+      {character === ' ' ? '\u00a0' : character}
+    </span>
+  ));
 }
 
 function MagneticLink({ href, children, className = 'cta', onClick }) {
@@ -63,113 +55,6 @@ function MagneticLink({ href, children, className = 'cta', onClick }) {
     };
   }, []);
   return <a ref={ref} className={className} href={href} onClick={onClick}>{children}</a>;
-}
-
-function HeroAtmosphere() {
-  const host = useRef(null);
-  useEffect(() => {
-    let frame = 0;
-    let renderer;
-    let scene;
-    let camera;
-    let points;
-    let disposed = false;
-    let inView = false;
-    let lastRender = 0;
-    let resizeObserver;
-    let visibilityObserver;
-    let move;
-    let updateRendering;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const lowPower = window.matchMedia('(max-width: 700px)').matches;
-    if (reduced || lowPower) return undefined;
-
-    import('three').then((THREE) => {
-      if (disposed || !host.current) return;
-      renderer = new THREE.WebGLRenderer({ alpha: true, antialias: false, powerPreference: 'low-power' });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
-      renderer.setSize(host.current.clientWidth, host.current.clientHeight);
-      host.current.appendChild(renderer.domElement);
-      scene = new THREE.Scene();
-      camera = new THREE.PerspectiveCamera(38, host.current.clientWidth / host.current.clientHeight, 0.1, 100);
-      camera.position.z = 5;
-
-      const count = 240;
-      const positions = new Float32Array(count * 3);
-      for (let i = 0; i < count; i += 1) {
-        positions[i * 3] = (Math.random() - 0.5) * 8;
-        positions[i * 3 + 1] = (Math.random() - 0.5) * 5;
-        positions[i * 3 + 2] = (Math.random() - 0.5) * 4;
-      }
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-      const material = new THREE.PointsMaterial({ color: 0xe1a54e, size: 0.018, transparent: true, opacity: 0.5 });
-      points = new THREE.Points(geometry, material);
-      scene.add(points);
-
-      const pointer = { x: 0, y: 0 };
-      move = (event) => {
-        pointer.x = (event.clientX / window.innerWidth - 0.5) * 0.32;
-        pointer.y = (event.clientY / window.innerHeight - 0.5) * 0.32;
-      };
-      window.addEventListener('pointermove', move);
-      const animate = (time) => {
-        if (disposed || !inView || document.visibilityState !== 'visible') return;
-        if (time - lastRender >= 1000 / 30) {
-          points.rotation.y += 0.0006;
-          points.rotation.x += (pointer.y - points.rotation.x) * 0.025;
-          points.rotation.z += (pointer.x - points.rotation.z) * 0.02;
-          renderer.render(scene, camera);
-          lastRender = time;
-        }
-        frame = window.requestAnimationFrame(animate);
-      };
-      updateRendering = () => {
-        const shouldRender = inView && document.visibilityState === 'visible';
-        if (shouldRender && !frame) frame = window.requestAnimationFrame(animate);
-        if (!shouldRender && frame) {
-          window.cancelAnimationFrame(frame);
-          frame = 0;
-        }
-      };
-      visibilityObserver = new IntersectionObserver(([entry]) => {
-        inView = entry.isIntersecting;
-        updateRendering();
-      }, { threshold: 0 });
-      visibilityObserver.observe(host.current);
-      document.addEventListener('visibilitychange', updateRendering);
-      resizeObserver = new ResizeObserver(([entry]) => {
-        const { width, height } = entry.contentRect;
-        if (!width || !height || !renderer) return;
-        renderer.setSize(width, height, false);
-        camera.aspect = width / height;
-        camera.updateProjectionMatrix();
-      });
-      resizeObserver.observe(host.current);
-    });
-
-    return () => {
-      disposed = true;
-      if (frame) window.cancelAnimationFrame(frame);
-      if (move) window.removeEventListener('pointermove', move);
-      document.removeEventListener('visibilitychange', updateRendering);
-      visibilityObserver?.disconnect();
-      resizeObserver?.disconnect();
-      scene?.traverse((object) => {
-        if (object.geometry) object.geometry.dispose();
-        if (object.material) {
-          if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose());
-          else object.material.dispose();
-        }
-      });
-      if (renderer) {
-        renderer.dispose();
-        renderer.forceContextLoss();
-        renderer.domElement?.remove();
-      }
-    };
-  }, []);
-  return <div ref={host} className="hero-atmosphere" aria-hidden="true" />;
 }
 
 function Sketch() {
@@ -276,31 +161,123 @@ function Process() {
 }
 
 function Home() {
-  useEffect(() => {
+  const story = useRef(null);
+  useLayoutEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
     const ctx = gsap.context(() => {
-      gsap.from('.heroCopy > *', { y: 32, opacity: 0, duration: 1.1, stagger: 0.11, ease: 'power3.out', delay: 0.15 });
-      gsap.from('.heroimage', { scale: 1.08, opacity: 0, duration: 1.8, ease: 'power2.out' });
-      gsap.from('.process-step', {
-        y: 24,
-        opacity: 0,
-        duration: 0.7,
-        stagger: 0.08,
-        ease: 'power2.out',
-        scrollTrigger: { trigger: '.process', start: 'top 82%', once: true }
+      gsap.timeline({ defaults: { ease: 'power3.out' } })
+        .fromTo('.heroCopy .eyebrow', { y: 16, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .65 })
+        .fromTo('.hero-title-char', { yPercent: 118, rotateX: -38, autoAlpha: 0 }, {
+          yPercent: 0, rotateX: 0, autoAlpha: 1, duration: 1.05, stagger: .038, ease: 'power4.out'
+        }, '-=.2')
+        .fromTo('.hero-line', { y: 20, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .8 }, '-=.46')
+        .fromTo('.heroCopy .cta', { y: 18, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .75 }, '-=.38');
+
+      gsap.fromTo('.heroimage img', { scale: 1.035, xPercent: -1 }, {
+        scale: 1.12, xPercent: 1, duration: 22, ease: 'none'
       });
-    });
+
+      gsap.fromTo('.philosophy-image', { scale: 1.13, yPercent: -4 }, {
+        scale: 1.02,
+        yPercent: 4,
+        ease: 'none',
+        scrollTrigger: { trigger: '.philosophy', start: 'top bottom', end: 'bottom top', scrub: 1.1 }
+      });
+      gsap.timeline({ scrollTrigger: { trigger: '.philosophy', start: 'top 76%', once: true } })
+        .fromTo('.philosophy .eyebrow', { x: -18, autoAlpha: 0 }, { x: 0, autoAlpha: 1, duration: .65, immediateRender: false })
+        .fromTo('.philosophy h2', { clipPath: 'inset(0 0 100% 0)', y: 24 }, {
+          clipPath: 'inset(0 0 0% 0)', y: 0, duration: 1, ease: 'power3.out', immediateRender: false
+        }, '-=.12')
+        .fromTo('.philosophy-copy > p:last-child', { y: 18, autoAlpha: 0 }, {
+          y: 0, autoAlpha: 1, duration: .75, immediateRender: false
+        }, '-=.4');
+
+      gsap.timeline({ scrollTrigger: { trigger: '.notebook', start: 'top 78%', once: true } })
+        .fromTo('.notebook .sketch', { clipPath: 'inset(0 100% 0 0)' }, {
+          clipPath: 'inset(0 0% 0 0)', duration: 1.05, ease: 'power3.inOut', immediateRender: false
+        })
+        .fromTo('.notebook > div:last-child > *', { x: 28, autoAlpha: 0 }, {
+          x: 0, autoAlpha: 1, duration: .7, stagger: .11, immediateRender: false
+        }, '-=.45');
+
+      gsap.timeline({ scrollTrigger: { trigger: '.gallery-section', start: 'top 78%', once: true } })
+        .fromTo('.gallery-section > .eyebrow', { y: 14, autoAlpha: 0 }, {
+          y: 0, autoAlpha: 1, duration: .6, immediateRender: false
+        })
+        .fromTo('.gallery-section > h2', { clipPath: 'inset(0 0 100% 0)', y: 20 }, {
+          clipPath: 'inset(0 0 0% 0)', y: 0, duration: .9, immediateRender: false
+        }, '-=.18')
+        .fromTo('.gallery-section .work-image', { clipPath: 'inset(0 0 100% 0)', y: 18 }, {
+          clipPath: 'inset(0 0 0% 0)', y: 0, duration: .85, stagger: .09, ease: 'power3.out', immediateRender: false
+        }, '-=.32');
+
+      gsap.timeline({ scrollTrigger: { trigger: '.studio', start: 'top 76%', once: true } })
+        .fromTo('.studio .imageframe', { clipPath: 'inset(0 100% 0 0)' }, {
+          clipPath: 'inset(0 0% 0 0)', duration: 1.05, ease: 'power3.inOut', immediateRender: false
+        })
+        .fromTo('.studio .imageframe img', { scale: 1.12 }, {
+          scale: 1, duration: 1.3, ease: 'power2.out', immediateRender: false
+        }, '<')
+        .fromTo('.studio > div:last-child > *', { x: 24, autoAlpha: 0 }, {
+          x: 0, autoAlpha: 1, duration: .7, stagger: .1, immediateRender: false
+        }, '-=.55');
+
+      gsap.timeline({
+        scrollTrigger: {
+          trigger: '.process',
+          start: 'top 78%',
+          end: 'bottom 70%',
+          scrub: .6
+        }
+      })
+        .fromTo('.process', { '--process-progress': 0 }, {
+          '--process-progress': 1, ease: 'none', immediateRender: false
+        })
+        .fromTo('.process-step', { y: 24, autoAlpha: .35 }, {
+          y: 0, autoAlpha: 1, stagger: .14, ease: 'none', immediateRender: false
+        }, 0);
+
+      gsap.fromTo('.aftercare-image', { scale: 1.08, yPercent: -4 }, {
+        scale: 1.02,
+        yPercent: 4,
+        ease: 'none',
+        scrollTrigger: { trigger: '.aftercare', start: 'top bottom', end: 'bottom top', scrub: 1 }
+      });
+      gsap.timeline({ scrollTrigger: { trigger: '.aftercare', start: 'top 76%', once: true } })
+        .fromTo('.aftercare-copy .eyebrow', { x: -16, autoAlpha: 0 }, {
+          x: 0, autoAlpha: 1, duration: .65, immediateRender: false
+        })
+        .fromTo('.aftercare-copy h2', { clipPath: 'inset(0 0 100% 0)', y: 22 }, {
+          clipPath: 'inset(0 0 0% 0)', y: 0, duration: .95, immediateRender: false
+        }, '-=.12')
+        .fromTo('.aftercare-copy > p:not(.eyebrow), .aftercare-copy .cta', { y: 18, autoAlpha: 0 }, {
+          y: 0, autoAlpha: 1, duration: .7, stagger: .12, immediateRender: false
+        }, '-=.32');
+
+      gsap.timeline({ scrollTrigger: { trigger: '.closing', start: 'top 78%', once: true } })
+        .fromTo('.closing .eyebrow', { y: 16, autoAlpha: 0 }, {
+          y: 0, autoAlpha: 1, duration: .65, immediateRender: false
+        })
+        .fromTo('.closing h2', { scale: .96, y: 28, autoAlpha: 0 }, {
+          scale: 1, y: 0, autoAlpha: 1, duration: 1, ease: 'power3.out', immediateRender: false
+        }, '-=.16')
+        .fromTo('.closing .cta', { y: 16, autoAlpha: 0 }, {
+          y: 0, autoAlpha: 1, duration: .7, immediateRender: false
+        }, '-=.38');
+    }, story.current);
     return () => ctx.revert();
   }, []);
 
   return (
-    <>
+    <div ref={story} className="home-story">
       <section className="hero" aria-labelledby="hero-title">
-        <HeroAtmosphere />
         <div className="heroimage"><img src={photo(12)} alt="Tattoo artist at work" fetchPriority="high" /></div>
         <div className="heroCopy">
           <p className="eyebrow">Independent tattoo artistry / India</p>
-          <h1 id="hero-title">Beyond<br/><em>the skin.</em></h1>
+          <h1 id="hero-title" aria-label="Beyond the skin.">
+            <span className="hero-title-line"><CharacterReveal text="Beyond" /></span>
+            <span className="hero-title-line hero-title-line-accent"><em><CharacterReveal text="the skin." /></em></span>
+          </h1>
           <p className="hero-line">Ink. Identity. Impermanence.</p>
           <Book />
         </div>
@@ -313,7 +290,7 @@ function Home() {
           <div className="philosophy-image" aria-hidden="true" />
           <div className="philosophy-copy">
             <p className="eyebrow">01 / Philosophy</p>
-            <h2>Some stories<br/>are <em>never erased.</em></h2>
+            <h2 className="story-title">Some stories<br/>are <em>never erased.</em></h2>
             <p>Inspired by ancient symbolism and personal expression, each mark becomes part of a story that belongs to you.</p>
           </div>
         </Reveal>
@@ -323,14 +300,14 @@ function Home() {
         <Sketch />
         <div>
           <p className="eyebrow">02 / The artist's notebook</p>
-          <h2>Every idea<br/>begins somewhere.</h2>
+          <h2 className="story-title">Every idea<br/>begins somewhere.</h2>
           <p>A continuous field of sacred geometry, organic forms and the movement of ink—drawn as studies in meaning.</p>
         </div>
       </Reveal>
 
       <Reveal className="wrap gallery-section">
         <p className="eyebrow">03 / Selected works</p>
-        <h2>Living <em>canvas.</em></h2>
+        <h2 className="story-title">Living <em>canvas.</em></h2>
         <Gallery featured />
       </Reveal>
 
@@ -338,7 +315,7 @@ function Home() {
         <div className="imageframe"><img loading="lazy" decoding="async" src={photo(13)} alt="Artist portrait" /></div>
         <div>
           <p className="eyebrow">04 / Behind the ink</p>
-          <h2>Made by<br/><em>human hands.</em></h2>
+          <h2 className="story-title">Made by<br/><em>human hands.</em></h2>
           <p>Personal artistic expression begins with listening. Symbolism is most powerful when it grows from the individual story behind an idea.</p>
           <p>From a first sketch to placement and final linework, the journey is a collaboration—balancing meaning, composition and the living character of skin.</p>
           <MagneticLink href="#about" className="cta"><span>The studio</span><i>↗</i></MagneticLink>
@@ -347,7 +324,7 @@ function Home() {
 
       <Reveal className="wrap process-section">
         <p className="eyebrow">05 / Process</p>
-        <h2>From thought <em>to skin.</em></h2>
+        <h2 className="story-title">From thought <em>to skin.</em></h2>
         <Process />
       </Reveal>
 
@@ -355,7 +332,7 @@ function Home() {
         <div className="aftercare-image" aria-hidden="true" />
         <div className="aftercare-copy">
           <p className="eyebrow">06 / Aftercare</p>
-          <h2>Art worth protecting.</h2>
+          <h2 className="story-title">Art worth protecting.</h2>
           <p>Healing is part of the final work. Follow personalized dressing and aftercare instructions, avoid picking or soaking, and seek medical advice if redness, pain or fever worsens.</p>
           <MagneticLink href="#aftercare" className="cta"><span>Aftercare</span><i>↗</i></MagneticLink>
         </div>
@@ -363,10 +340,10 @@ function Home() {
 
       <Reveal className="closing">
         <p className="eyebrow">07 / Your next chapter</p>
-        <h2>Make your <em>mark.</em></h2>
+        <h2 className="story-title">Make your <em>mark.</em></h2>
         <Book />
       </Reveal>
-    </>
+    </div>
   );
 }
 
@@ -404,7 +381,7 @@ function Header({ page }) {
   const links = [['home', 'Home'], ['gallery', 'Gallery'], ['about', 'About'], ['contact', 'Contact']];
   return (
     <header className={solid ? 'site-header solid' : 'site-header'}>
-      <a className="logo" href="#home" aria-label="Moondora Tattoos home"><span className="wordmark">M<span className="moon-mark">◐</span>ONDORA</span><small>TATTOOS / INDIA</small></a>
+      <a className="logo" href="#home" aria-label="Moondora Tattoos home"><span className="wordmark">M<span className="moon-mark">◐</span><span className="moon-mark">◐</span>NDORA</span><small>TATTOOS / INDIA</small></a>
       <button className="menu-toggle" type="button" aria-expanded={open} aria-controls="main-navigation" onClick={() => setOpen((value) => !value)}><span/><span/></button>
       <nav id="main-navigation" className={open ? 'open' : ''} aria-label="Main navigation">
         {links.map(([path, label]) => <a key={path} href={`#${path}`} aria-current={page === path ? 'page' : undefined}>{label}</a>)}
@@ -418,7 +395,7 @@ function Footer() {
   const backTop = (event) => { event.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   return (
     <footer>
-      <div className="footer-brand"><a className="footer-wordmark" href="#home">M<span className="moon-mark">◐</span>ONDORA</a><p>Stories in skin. Personal symbols, drawn with intention.</p></div>
+      <div className="footer-brand"><a className="footer-wordmark" href="#home">M<span className="moon-mark">◐</span><span className="moon-mark">◐</span>NDORA</a><p>Stories in skin. Personal symbols, drawn with intention.</p></div>
       <nav aria-label="Footer navigation">
         <a href="#home">Home</a><a href="#gallery">Gallery</a><a href="#about">About</a><a href="#contact">Contact</a><a href="#aftercare">Aftercare</a>
       </nav>

@@ -17,7 +17,7 @@ h2 em{color:var(--gold);font-weight:400}
 .site-header.solid{height:72px;background:rgba(19,17,13,.94);border-color:rgba(225,165,78,.18);backdrop-filter:blur(14px)}
 .logo{font-family:Georgia,serif;font-size:23px;letter-spacing:.12em;line-height:1}
 .wordmark{white-space:nowrap}
-.moon-mark{color:var(--gold);letter-spacing:.02em}
+.moon-mark{color:var(--gold);letter-spacing:.08em}
 .logo small{display:block;margin-top:7px;font-family:Arial,sans-serif;font-size:7px;letter-spacing:.38em;color:#bca16e}
 .site-header nav{display:flex;align-items:center;gap:28px}
 .site-header nav>a{position:relative;font-family:Arial,sans-serif;font-size:11px;text-transform:uppercase;letter-spacing:.18em;padding:28px 0}
@@ -29,11 +29,11 @@ h2 em{color:var(--gold);font-weight:400}
 .nav-booking:hover,.cta:hover{color:var(--ink);border-color:var(--gold)}
 .nav-booking i,.cta i,.outline-button span{font-style:normal;transition:transform .35s}
 .nav-booking:hover i,.cta:hover i{transform:translate(4px,-4px)}
-.nav-booking{min-height:38px;gap:11px;padding:0 15px;border-radius:0;font-size:9px;letter-spacing:.14em;line-height:1;white-space:nowrap}
+.site-header nav>a.nav-booking{box-sizing:border-box;width:max-content;min-width:132px;height:45px;min-height:45px;flex-shrink:0;gap:12px;padding:0 26px;border-radius:0;font-size:9px;letter-spacing:.14em;line-height:1;white-space:nowrap}
 .menu-toggle{display:none}
 .site-header nav>a:focus-visible,.logo:focus-visible,.scrollcue:focus-visible,footer a:focus-visible,.cta:focus-visible{outline:1px solid var(--gold);outline-offset:5px}
 
-.hero{position:relative;min-height:620px;height:100svh;display:flex;align-items:center;padding:8.5%;overflow:hidden;background:radial-gradient(ellipse at 72% 52%,rgba(103,67,24,.78),var(--ink) 68%)}
+.hero{position:relative;min-height:620px;height:100svh;display:flex;align-items:center;padding:max(140px,calc(84px + 7vh)) 8.5% max(92px,11vh);overflow:hidden;background:radial-gradient(ellipse at 72% 52%,rgba(103,67,24,.78),var(--ink) 68%)}
 .hero-atmosphere{position:absolute;inset:0;z-index:1;pointer-events:none}
 .hero-atmosphere canvas{width:100%!important;height:100%!important}
 .heroimage{position:absolute;z-index:0;inset:0 0 0 38%;mask-image:linear-gradient(90deg,transparent 0,#000 28%)}
@@ -43,24 +43,29 @@ h2 em{color:var(--gold);font-weight:400}
 .heroCopy .eyebrow{margin:0 0 24px}
 .hero h1{font-size:clamp(82px,11.5vw,178px);line-height:.73;letter-spacing:-.075em;margin:0 0 48px;font-weight:400}
 .hero h1 em{color:var(--gold)}
+.hero-title-line{display:block;overflow:hidden;padding:.12em 0;margin:-.12em 0;perspective:700px}
+.hero-title-line-accent{color:var(--gold)}
+.hero-title-char{display:inline-block;transform-origin:50% 100%;backface-visibility:hidden}
 .hero-line{font-size:clamp(17px,2vw,26px);font-style:italic;color:#dfcda8;margin:0 0 24px}
 .scrollcue{position:absolute;z-index:5;left:50%;bottom:22px;display:flex;flex-direction:column;align-items:center;gap:12px;transform:translateX(-50%);font-family:Arial,sans-serif;font-size:8px;text-transform:uppercase;letter-spacing:.28em;color:#cbb78e;white-space:nowrap}
 .scrollcue span{position:relative;display:block;width:1px;height:24px;background:rgba(225,165,78,.65);transform-origin:top;animation:cueLine 2s ease-in-out infinite}
 .scrollcue span::after{content:"";position:absolute;bottom:0;left:-3px;width:6px;height:6px;border-right:1px solid var(--gold);border-bottom:1px solid var(--gold);transform:rotate(45deg)}
 
-.ticker{overflow:hidden;border-block:1px solid rgba(225,165,78,.28);padding:14px 0;color:#c49b5b;background:var(--ink)}
+.ticker{overflow:hidden;border-block:1px solid rgba(225,165,78,.24);padding:9px 0;color:#c49b5b;background:var(--ink)}
 .ticker>div{display:flex;width:max-content;animation:marquee 24s linear infinite}
-.ticker span{display:block;white-space:nowrap;padding-right:8px;font-size:clamp(18px,2.3vw,30px);letter-spacing:.04em}
+.ticker span{display:block;white-space:nowrap;padding-right:8px;font-size:clamp(17px,1.65vw,22px);font-weight:400;line-height:1.2;letter-spacing:.085em}
 
-.reveal{opacity:0;transform:translateY(38px);transition:opacity 1s ease,transform 1s cubic-bezier(.22,.61,.36,1)}
-.reveal.seen{opacity:1;transform:none}
+.story-scene{position:relative}
 .philosophy{position:relative;min-height:720px;display:grid;place-items:center;overflow:hidden;max-width:none;opacity:1;background:var(--ink)}
-.philosophy:not(.seen) .philosophy-copy{opacity:0}
-.philosophy-copy{position:relative;z-index:2;width:min(840px,86%);text-align:center;text-shadow:0 2px 18px #13110d;transition:opacity 1s}
+.philosophy-copy{position:relative;z-index:2;width:min(840px,86%);text-align:center;text-shadow:0 2px 18px #13110d}
 .philosophy-copy>p:last-child{width:min(620px,90%);margin-inline:auto;font-size:19px;color:#dfd0ad}
 .philosophy-image{position:absolute;inset:-12%;background:linear-gradient(rgba(19,17,13,.67),rgba(19,17,13,.88)),url('/assets/14.webp') center 48%/cover;filter:saturate(.55) sepia(.18)}
 
-.paper{background:var(--parchment);color:#30281b;max-width:none;width:100%;padding-inline:max(7%,calc((100% - 1280px)/2))}
+.paper{position:relative;isolation:isolate;background:var(--parchment);color:#30281b;max-width:none;width:100%;padding-inline:max(7%,calc((100% - 1280px)/2))}
+.paper::before,.paper::after{content:"";position:absolute;z-index:0;left:0;right:0;height:88px;pointer-events:none}
+.paper::before{top:0;background:linear-gradient(var(--ink),transparent)}
+.paper::after{bottom:0;background:linear-gradient(transparent,var(--ink))}
+.paper>*{position:relative;z-index:1}
 .paper .eyebrow{color:#765320}
 .paper h2 em{color:#8c642d}
 .notebook>div:last-child{max-width:520px}
@@ -98,12 +103,11 @@ dialog p{text-align:center;margin:10px 0 0;font-size:14px}
 .studio>div:last-child{max-width:520px}
 .studio .imageframe{height:min(680px,70vh);overflow:hidden}
 .studio .imageframe img{width:100%;height:100%;object-fit:cover;filter:sepia(.12) saturate(.85);transition:transform 1.2s}
-.studio.seen .imageframe img{animation:imageReveal 1.5s cubic-bezier(.22,.61,.36,1) both}
 .studio>div:last-child>p:not(.eyebrow){color:#cfc1a3;font-size:17px;margin:0 0 14px}
 
 .process-section{padding-bottom:130px}
-.process{position:relative;display:grid;grid-template-columns:repeat(5,1fr);gap:18px;margin-top:70px}
-.process::before{content:"";position:absolute;left:8%;right:8%;top:68px;height:1px;background:linear-gradient(90deg,var(--amber),var(--gold),var(--amber));transform-origin:left;animation:lineGrow 1.2s ease both}
+.process{position:relative;display:grid;grid-template-columns:repeat(5,1fr);gap:18px;margin-top:70px;--process-progress:1}
+.process::before{content:"";position:absolute;left:8%;right:8%;top:68px;height:1px;background:linear-gradient(90deg,var(--amber),var(--gold),var(--amber));transform-origin:left;transform:scaleX(var(--process-progress))}
 .process-step{position:relative;text-align:center}
 .process-number{font-size:10px;letter-spacing:.25em;color:#a9854b;margin-bottom:24px}
 .process-icon{position:relative;z-index:2;width:96px;height:96px;margin:0 auto 28px;border:1px solid rgba(225,165,78,.38);border-radius:50%;display:grid;place-items:center;background:var(--ink);transform:rotate(-3deg)}
@@ -154,8 +158,6 @@ form button{margin-top:12px}
 @keyframes draw{to{stroke-dashoffset:0}}
 @keyframes marquee{to{transform:translateX(-50%)}}
 @keyframes cueLine{0%,100%{transform:scaleY(.75);opacity:.55}50%{transform:scaleY(1);opacity:1}}
-@keyframes lineGrow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-@keyframes imageReveal{from{clip-path:inset(18% 0 18% 0);transform:scale(1.08)}to{clip-path:inset(0);transform:scale(1)}}
 
 @media(max-width:900px){
   .process{grid-template-columns:1fr 1fr}
@@ -182,15 +184,17 @@ form button{margin-top:12px}
   .site-header nav.open{transform:none}
   .site-header nav>a{font-family:Georgia,serif;font-size:34px;text-transform:none;letter-spacing:-.02em;padding:8px 0}
   .site-header nav>a::after{display:none}
-  .nav-booking{min-height:46px;margin-top:22px;padding:0 20px;font-family:Arial,sans-serif;font-size:10px;letter-spacing:.16em}
-  .hero{height:82svh;min-height:580px;padding:12% 6% 18%}
+  .site-header nav>a.nav-booking{width:max-content;min-width:142px;height:46px;min-height:46px;margin-top:22px;padding:0 24px;font-family:Arial,sans-serif;font-size:10px;letter-spacing:.16em}
+  .hero{height:82svh;min-height:580px;padding:max(128px,calc(66px + 8svh)) 6% max(80px,11svh)}
+  .hero-atmosphere canvas{display:none!important}
   .heroimage{inset:0;opacity:.62;mask-image:linear-gradient(90deg,transparent,#000 15%)}
   .heroCopy{width:94%}
   .hero h1{font-size:clamp(66px,20vw,105px);margin-bottom:38px}
   .hero-line{font-size:17px}
   .scrollcue{left:50%;bottom:16px;gap:9px;font-size:7px}
   .scrollcue span{height:19px}
-  .ticker span{font-size:17px}
+  .ticker{padding:7px 0}
+  .ticker span{font-size:14px;letter-spacing:.075em}
   .philosophy{min-height:560px}
   .philosophy-copy{width:88%}
   .philosophy-copy>p:last-child{font-size:16px}
@@ -227,7 +231,8 @@ form button{margin-top:12px}
 
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
-  .reveal{opacity:1;transform:none}
   .sketch svg>*{stroke-dashoffset:0}
   .ticker>div{transform:none}
+  .hero-atmosphere canvas{display:none!important}
+  .process::before{transform:scaleX(1)}
 }
