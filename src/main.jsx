@@ -86,8 +86,8 @@ function Sketch() {
           transition = gsap.to(svgRef.current, {
             autoAlpha: 0,
             scale: .97,
-            duration: .38,
-            ease: 'power2.in',
+            duration: .3,
+            ease: 'power2.inOut',
             onComplete: () => setScene((value) => (value + 1) % scenes.length)
           });
         }, 6000);
@@ -113,7 +113,7 @@ function Sketch() {
       autoAlpha: 1,
       scale: 1,
       rotate: 0,
-      duration: .62,
+      duration: .52,
       ease: 'power2.out'
     });
     return () => reveal.kill();
@@ -360,23 +360,23 @@ function Home() {
         scale: 1.02,
         yPercent: 4,
         ease: 'none',
-        scrollTrigger: { trigger: '.philosophy', start: 'top bottom', end: 'bottom top', scrub: 1.1 }
+        scrollTrigger: { trigger: '.philosophy', start: 'top bottom', end: 'bottom top', scrub: .9 }
       });
       gsap.timeline({ scrollTrigger: { trigger: '.philosophy', start: 'top 76%', once: true } })
         .fromTo('.philosophy .eyebrow', { x: -18, autoAlpha: 0 }, { x: 0, autoAlpha: 1, duration: .65, immediateRender: false })
         .fromTo('.philosophy h2', { clipPath: 'inset(0 0 100% 0)', y: 24 }, {
-          clipPath: 'inset(0 0 0% 0)', y: 0, duration: 1, ease: 'power3.out', immediateRender: false
+          clipPath: 'inset(0 0 0% 0)', y: 0, duration: .88, ease: 'power3.out', immediateRender: false
         }, '-=.12')
         .fromTo('.philosophy-copy > p:last-child', { y: 18, autoAlpha: 0 }, {
-          y: 0, autoAlpha: 1, duration: .75, immediateRender: false
+          y: 0, autoAlpha: 1, duration: .62, immediateRender: false
         }, '-=.4');
 
       gsap.timeline({ scrollTrigger: { trigger: '.notebook', start: 'top 78%', once: true } })
         .fromTo('.notebook .sketch', { clipPath: 'inset(0 100% 0 0)' }, {
-          clipPath: 'inset(0 0% 0 0)', duration: 1.05, ease: 'power3.inOut', immediateRender: false
+          clipPath: 'inset(0 0% 0 0)', duration: .9, ease: 'power3.inOut', immediateRender: false
         })
-        .fromTo('.notebook > div:last-child > *', { x: 28, autoAlpha: 0 }, {
-          x: 0, autoAlpha: 1, duration: .7, stagger: .11, immediateRender: false
+        .fromTo('.notebook > div:last-child > *', { y: 12, autoAlpha: 0 }, {
+          y: 0, autoAlpha: 1, duration: .6, stagger: .1, immediateRender: false
         }, '-=.45');
 
       gsap.timeline({ scrollTrigger: { trigger: '.gallery-section', start: 'top 78%', once: true } })
@@ -384,10 +384,10 @@ function Home() {
           y: 0, autoAlpha: 1, duration: .6, immediateRender: false
         })
         .fromTo('.gallery-section > h2', { clipPath: 'inset(0 0 100% 0)', y: 20 }, {
-          clipPath: 'inset(0 0 0% 0)', y: 0, duration: .9, immediateRender: false
+          clipPath: 'inset(0 0 0% 0)', y: 0, duration: .78, immediateRender: false
         }, '-=.18')
         .fromTo('.gallery-section .work-image', { clipPath: 'inset(0 0 100% 0)', y: 18 }, {
-          clipPath: 'inset(0 0 0% 0)', y: 0, duration: .85, stagger: .09, ease: 'power3.out', immediateRender: false
+          clipPath: 'inset(0 0 0% 0)', y: 0, duration: .72, stagger: .07, ease: 'power3.out', immediateRender: false
         }, '-=.32');
 
       gsap.timeline({ scrollTrigger: { trigger: '.studio', start: 'top 76%', once: true } })
